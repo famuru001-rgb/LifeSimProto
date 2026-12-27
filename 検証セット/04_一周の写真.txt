@@ -1,0 +1,21 @@
+# 立たせて、前・ななめ・横・後ろ・顔の写真を5枚
+pose {対象} stand
+cam front {対象}
+wait 1
+shot 前
+wait 1
+cam diag {対象}
+wait 1
+shot ななめ
+wait 1
+cam side {対象}
+wait 1
+shot 横
+wait 1
+cam back {対象}
+wait 1
+shot 後ろ
+wait 1
+cam face {対象}
+wait 1
+shot 顔

@@ -211,6 +211,7 @@ namespace LifeSimProto
         {
             if (lifeEv != null || IsMob || !Present || InDungeon || chatting || privatePending || hs != null) return false;
             if (inPlaceClass || clubPhase == ClubPhase.Active || hasOrder || OnMission) return false;
+            if (verifyHeld || verifyKeep || verifyPatrol != null) return false;   // 検証パネルで動かしている子は、できごとに呼ばない（2026-12-27）
             switch (state)
             {
                 case State.Idle: case State.Walking: case State.Sitting: case State.Activity: return !(state == State.Walking && goal == Goal.Bed);
@@ -236,7 +237,7 @@ namespace LifeSimProto
 
         public bool LifeAvailableAsF
         {
-            get { return lifeEv == null && Present && !InDungeon && !chatting && !privatePending && hs == null && state != State.Talking && state != State.Private && state != State.Sleeping && state != State.Bathing; }
+            get { return lifeEv == null && !verifyHeld && !verifyKeep && Present && !InDungeon && !chatting && !privatePending && hs == null && state != State.Talking && state != State.Private && state != State.Sleeping && state != State.Bathing; }
         }
 
         /// <summary>できごとの場所へ歩いて行く。</summary>

@@ -109,6 +109,7 @@ namespace LifeSimProto
         // ================= 保存 =================
         public static bool Save(LoungeWorld w, int slot)
         {
+            if (VerifyTool.Active) { if (slot != 0) w.Log("検証中なので、セーブしない（検証を終えるとセーブできる）"); return false; }   // 検証パネル（2026-12-27）
             try
             {
                 var d = Capture(w);
@@ -125,7 +126,7 @@ namespace LifeSimProto
             }
         }
 
-        static SaveData Capture(LoungeWorld w)
+        internal static SaveData Capture(LoungeWorld w)
         {
             var d = new SaveData
             {
@@ -182,10 +183,13 @@ namespace LifeSimProto
 
         // ================= 読み込み =================
         /// <summary>枠を読み込む：ループで残る物を戻してから、寮を作り直す（続きは ApplyPending）。</summary>
-        public static bool Load(int slot)
+        public static bool Load(int slot) { return LoadData(Read(slot)); }
+
+        /// <summary>中身を渡して読み込む（検証パネルの「検証の前に戻す」も使う。2026-12-27）。</summary>
+        internal static bool LoadData(SaveData d)
         {
-            var d = Read(slot);
             if (d == null) return false;
+            VerifyTool.OnLoad();
             Loop.Count = Mathf.Max(1, d.loop);
             bool sameSubjects = d.subjectVersion == Academics.Version; // 2026-10-25 科目の作り直しより前のセーブは、学力と篤の魔法を最初から
             Loop.fSkills = sameSubjects && d.fSkills != null && d.fSkills.Length == Academics.Count ? d.fSkills : null;

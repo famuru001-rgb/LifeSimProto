@@ -1,0 +1,15 @@
+# 椅子3つ・床4つの座り方を順に（1つ4秒）
+clip {対象} Sit_Closed
+cam diag {対象}
+wait 4
+clip {対象} Sit_Normal
+wait 4
+clip {対象} Sit_Open
+wait 4
+clip {対象} SitFloor
+wait 4
+clip {対象} SitFloor_Yoko
+wait 4
+clip {対象} SitFloor_Girl
+wait 4
+clip {対象} SitFloor_Agura

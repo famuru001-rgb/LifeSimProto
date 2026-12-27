@@ -41,7 +41,7 @@ namespace LifeSimProto
         // 操作の説明：右上の歯車を押したときだけ、歯車の下に出す（famuru 決定 2026-10-24）
         bool helpOpen;
         Rect GearRect { get { return new Rect(VW - 12 - 46, 68, 46, 36); } }
-        Rect HelpPopup { get { return new Rect(VW - 12 - 480, GearRect.yMax + 4, 480, 350); } }   // 下に視界の制限のボタン（2026-11-15）
+        Rect HelpPopup { get { return new Rect(VW - 12 - 480, GearRect.yMax + 4, 480, 375); } }   // 下に視界の制限のボタン（2026-11-15）
         // 見る階のボタン（1階・2階・3階・屋上）：歯車の左に並べる（2026-10-25 寮を3階建てにした）
         static readonly string[] FloorButtonNames = { "1階", "2階", "3階", "屋上" };
         Rect FloorButtonsRect { get { return new Rect(GearRect.x - 8 - FloorButtonNames.Length * 62, GearRect.y, FloorButtonNames.Length * 62, GearRect.height); } }
@@ -96,13 +96,14 @@ namespace LifeSimProto
 
         bool OverHud(Vector2 v)
         {
+            if (OverVerify(v)) return true;   // 検証パネル（SimHud.Verify.cs）
             if (OverSlideTags(v)) return true;
             if (DungeonChoiceShown && DungeonChoiceRect.Contains(v)) return true;
             if (LifeChoiceShown && LifeChoiceRect.Contains(v)) return true;
             if (TopBar.Contains(v) || TablePanel.Contains(v) || LogPanel.Contains(v) || RomancePanel.Contains(v)) return true;
             if (GearRect.Contains(v) || FloorButtonsRect.Contains(v) || (helpOpen && HelpPopup.Contains(v))) return true;
-            if (selected != null && DetailPanel.Contains(v)) return true;
-            if (selected != null && Portrait(selected, "stand") != null && StandRect.Contains(v)) return true;
+            if (selected != null && !verifyOpen && DetailPanel.Contains(v)) return true;
+            if (selected != null && !verifyOpen && Portrait(selected, "stand") != null && StandRect.Contains(v)) return true;
             if (shopOpen && ShopPanel.Contains(v)) return true;
             if (examOpen && ExamPanel.Contains(v)) return true;
             if (memoryOpen && MemoryPanel.Contains(v)) return true;
@@ -128,6 +129,7 @@ namespace LifeSimProto
             if (world == null || world.mainCamera == null) return;
             if (rig == null) rig = world.mainCamera.GetComponent<CameraRig>();
             if (selected != null && !selected.Present) Select(null);
+            UpdateVerify();   // 検証パネル（F7。SimHud.Verify.cs）
             UpdateSlides();
 
             if (world != null) foreach (var ch in world.residents) NeedRates(ch, NeedValues(ch)); // 欲求の変化を測っておく
@@ -156,7 +158,7 @@ namespace LifeSimProto
                     if (kb.digit5Key.wasPressedThisFrame && dbg.Length > 0) SetSpeed(dbg[0]);
                     if (kb.digit6Key.wasPressedThisFrame && dbg.Length > 1) SetSpeed(dbg[1]);
                 }
-                if (kb.escapeKey.wasPressedThisFrame) { if (MenuOpen) CloseMenu(); else if (helpOpen) helpOpen = false; else if (saveOpen) saveOpen = false; else if (shopOpen) shopOpen = false; else if (examOpen) examOpen = false; else if (memoryOpen) memoryOpen = false; else Select(null); }
+                if (kb.escapeKey.wasPressedThisFrame) { if (MenuOpen) CloseMenu(); else if (helpOpen) helpOpen = false; else if (saveOpen) saveOpen = false; else if (shopOpen) shopOpen = false; else if (examOpen) examOpen = false; else if (memoryOpen) memoryOpen = false; else if (verifyOpen) verifyOpen = false; else Select(null); }
                 if (kb.lKey.wasPressedThisFrame) { if (memoryOpen && memoryTab == MemoryTabH) memoryOpen = false; else { memoryOpen = true; memoryTab = MemoryTabH; hLoopView = Loop.Count; } }
                 if (kb.pKey.wasPressedThisFrame) { saveOpen = !saveOpen; loadConfirm = -1; }
                 if (kb.gKey.wasPressedThisFrame) examOpen = !examOpen;
@@ -301,6 +303,7 @@ namespace LifeSimProto
         void OnGUICore()
         {
             if (world == null || world.mainCamera == null || world.rel == null) return;
+            if (VerifyTool.HideUi) return;   // 検証パネル：写真・画面の文字を隠す
             InitStyles();
             float s = Scale;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(s, s, 1f));
@@ -312,7 +315,7 @@ namespace LifeSimProto
             DrawTable();
             DrawRomance();
             DrawLog();
-            if (selected != null)
+            if (selected != null && !verifyOpen)
             {
                 DrawDetail();
                 var st = Portrait(selected, "stand");
@@ -321,6 +324,8 @@ namespace LifeSimProto
             DrawSlideControls(); // 左右・下の欄の「しまう」ボタンと札（真ん中に開く画面より下に描く）
             DrawGear();
             DrawFloorButtons();
+            DrawVerifyButton();
+            if (!Story.IsActive) DrawVerify();   // 検証パネル（SimHud.Verify.cs）
             if (helpOpen) DrawHelp();
             if (shopOpen) DrawShop();
             DrawPlacing();   // 家具を置く場面・置いた物の欄（SimHud.Place.cs）
@@ -785,6 +790,7 @@ namespace LifeSimProto
                 "B：購買部　G：成績　M：思い出　L：記録　P：セーブ",
                 "欄の右上の ◀ ▶ ▼：欄をしまう（画面の端の札で戻す）",
                 "右上の 1階〜屋上：見る階（上の階は隠れる。R/F でも）",
+                "F7：検証（動きや場面を好きに起こす）",
             };
             float y = r.y + 40;
             foreach (var l in lines) { GUI.Label(new Rect(r.x + 14, y, r.width - 28, 24), l, small); y += 25; }

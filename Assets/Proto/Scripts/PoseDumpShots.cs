@@ -180,6 +180,7 @@ namespace LifeSimProto
                     S(c + tr.forward * 0.65f, c, n + "_胸の下_前");
                     S(c + (tr.forward - tr.right).normalized * 0.65f, c, n + "_胸の下_左前");
                     S(c + tr.forward * 0.6f - tr.up * 0.3f, c, n + "_胸の下_低い前");
+                    Dump(pb, n + "_胸");   // 2026-11-26 取り込み：ルピナのチャットの依頼。写真と同じ時点の姿勢（骨・点・形のキー・動きの名前）
                 }
                 log.AppendLine((floorSit ? "床" : "椅子（いすなし）") + "：" + pb.DebugClipNow());
                 Destroy(pb.gameObject);

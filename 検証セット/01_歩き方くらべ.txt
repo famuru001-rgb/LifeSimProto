@@ -1,0 +1,9 @@
+# 歩き方4つを横から順に（1つ5秒）
+pose {対象} walk
+cam side {対象}
+wait 5
+pose {対象} walk happy
+wait 5
+pose {対象} walk tired
+wait 5
+pose {対象} walk sad

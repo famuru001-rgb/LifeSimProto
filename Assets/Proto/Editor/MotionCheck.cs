@@ -61,13 +61,18 @@ namespace LifeSimProto.EditorTools
                 string req = Path.Combine(Logs, "motion_check_cmd.txt");
                 if (File.Exists(req))
                 {
-                    string c = File.ReadAllText(req).Trim(); File.Delete(req);
+                    string c; try { c = File.ReadAllText(req).Trim(); File.Delete(req); } catch (IOException) { return; }   // 書きかけなら次に読む
                     var a = c.Split(' ');
                     if (a[0] == "start" && Application.isPlaying)
                     {
                         float sec = a.Length > 1 ? float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture) : 30f;
                         acc = new Dictionary<SimCharacter, Acc>(); until = EditorApplication.timeSinceStartup + sec; lastT = Time.time;
                     }
+                    else if (a[0] == "stride" && a.Length > 1) ProtoBody.StrideEnabled = a[1] != "off";
+                    else if (a[0] == "neat" && a.Length > 1) { ProtoBody.NeatWalk = a[1] != "off"; if (a.Length > 2) ProtoBody.NeatWidth = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); var wf = typeof(ProtoBody).GetField("walkClip", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); foreach (var b in UnityEngine.Object.FindObjectsByType<ProtoBody>(FindObjectsSortMode.None)) wf.SetValue(b, null); }
+                    else if (a[0] == "front" && a.Length > 3 && Application.isPlaying) { frontLetter = a[1].ToUpperInvariant(); frontName = a[2]; frontLeft = int.Parse(a[3]); frontNo = 0; frontNext = 0; }
+                    else if (a[0] == "legs" && a.Length > 2 && Application.isPlaying) { legLetter = a[1].ToUpperInvariant(); legUntil = EditorApplication.timeSinceStartup + float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); legs = new Dictionary<string, float[]>(); }
+                    else if (a[0] == "sole" && a.Length > 2 && Application.isPlaying) { soleLetter = a[1].ToUpperInvariant(); soleUntil = EditorApplication.timeSinceStartup + float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); soles = new Dictionary<string, List<float>>(); }
                     else if (a[0] == "looklimit" && a.Length > 1) { ProtoBody.LookTotalMax = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); File.AppendAllText(Path.Combine(Logs, "motion_check.txt"), "looklimit " + ProtoBody.LookTotalMax + "\n", new UTF8Encoding(false)); }
                     else if (a[0] == "muscles" && a.Length > 1 && Application.isPlaying) Muscles(a[1]);
                     else if (a[0] == "clipmuscles" && a.Length > 1) ClipMuscles(a[1]);
@@ -78,6 +83,7 @@ namespace LifeSimProto.EditorTools
             if (!Application.isPlaying) return;
             var w = LoungeWorld.Instance; if (w == null) return;
             Trace(w);
+            Sole(w); Legs(w); Front(w);
             if (until < 0) return;
             float dt = Time.time - lastT; lastT = Time.time;
             if (dt > 0f) Sample(w, dt);
@@ -89,6 +95,93 @@ namespace LifeSimProto.EditorTools
             if (b == null) return "?";
             var s = b.DebugClipNow(); var p = s.Split('｜'); if (p.Length < 2) return s;
             var q = p[1]; int i = q.IndexOf(' '); return i > 0 ? q.Substring(0, i) : q;
+        }
+
+        // 歩いている子を正面から続けて撮る。命令 front 記号 名前 枚数 → Logs\front_名前_番号.png（2026-12-26 モーション）
+        static string frontLetter, frontName; static int frontLeft, frontNo; static float frontNext; static Vector3 frontPrev; static int frontFrame = -1; static float frontMoving;
+        static void Front(LoungeWorld w)
+        {
+            if (frontLeft <= 0 || Time.frameCount == frontFrame) return; frontFrame = Time.frameCount;
+            foreach (var c in w.characters)
+            {
+                if (c == null || !c.Present || c.letter != frontLetter) continue;
+                Vector3 p = c.transform.position, mv = p - frontPrev; frontPrev = p;
+                if (mv.magnitude < .003f || mv.magnitude > .06f || Vector3.Angle(mv, c.transform.forward) > 4f) { frontMoving = 0; return; }
+                frontMoving += Time.deltaTime; if (frontMoving < .8f || Time.time < frontNext || Camera.main == null) return;
+                frontNext = Time.time + .13f;
+                var go = new GameObject("FrontCheckCam"); var cam = go.AddComponent<Camera>(); cam.CopyFrom(Camera.main); cam.enabled = false; cam.rect = new Rect(0, 0, 1, 1);
+                cam.orthographic = false; cam.fieldOfView = 30f; cam.nearClipPlane = .3f;
+                go.transform.position = p + c.transform.forward * 2.6f + Vector3.up * .75f; go.transform.LookAt(p + Vector3.up * .62f);
+                var rt = new RenderTexture(360, 480, 24); cam.targetTexture = rt; cam.Render(); var old = RenderTexture.active; RenderTexture.active = rt;
+                var t = new Texture2D(360, 480, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, 360, 480), 0, 0); t.Apply(); RenderTexture.active = old; cam.targetTexture = null;
+                File.WriteAllBytes(Path.Combine(Logs, "front_" + frontName + "_" + (frontNo++).ToString("00") + ".png"), t.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(t); rt.Release(); UnityEngine.Object.DestroyImmediate(rt); UnityEngine.Object.DestroyImmediate(go); frontLeft--; return;
+            }
+        }
+
+        // 歩いている間の、左右の足の間・ひざの開き・つま先の開き。命令 legs 記号 秒（2026-12-26 モーション）
+        static string legLetter; static double legUntil = -1; static Dictionary<string, float[]> legs; static int legFrame = -1; static Vector3 legPrev;
+        static void Legs(LoungeWorld w)
+        {
+            if (legs == null) return;
+            if (EditorApplication.timeSinceStartup >= legUntil)
+            {
+                var sb = new StringBuilder("== 脚の開き " + legLetter + " " + DateTime.Now.ToString("HH:mm:ss") + " おしとやか " + (ProtoBody.NeatWalk ? "on " + ProtoBody.NeatWidth : "off") + "\n");
+                foreach (var kv in legs) { var s = kv.Value; sb.AppendLine(kv.Key + "｜コマ " + s[0] + "｜足首の間 平均 " + (s[1] / s[0] * 100).ToString("0.0") + "cm（最小 " + (s[4] * 100).ToString("0.0") + "）｜ひざの間 平均 " + (s[2] / s[0] * 100).ToString("0.0") + "cm｜つま先の外向き 平均 " + (s[3] / s[0]).ToString("0.0") + "度"); }
+                File.AppendAllText(Path.Combine(Logs, "motion_check.txt"), sb.ToString(), new UTF8Encoding(false)); legs = null; return;
+            }
+            if (Time.frameCount == legFrame) return; legFrame = Time.frameCount;
+            foreach (var c in w.characters)
+            {
+                if (c == null || !c.Present || c.letter != legLetter) continue;
+                Vector3 p = c.transform.position, mv = p - legPrev; legPrev = p;
+                if (mv.magnitude < .003f || mv.magnitude > .06f || c.BodyPoseNow != BodyPose.Stand || Vector3.Angle(mv, c.transform.forward) > 6f) continue;
+                var pb = c.GetComponent<ProtoBody>(); var an = c.GetComponentInChildren<Animator>(); if (pb == null || an == null) continue;
+                Func<HumanBodyBones, Vector3> P = b => c.transform.InverseTransformDirection(an.GetBoneTransform(b).position - p);
+                Vector3 lf = P(HumanBodyBones.LeftFoot), rf = P(HumanBodyBones.RightFoot), lt = P(HumanBodyBones.LeftToes), rt = P(HumanBodyBones.RightToes);
+                float d = rf.x - lf.x, k = P(HumanBodyBones.RightLowerLeg).x - P(HumanBodyBones.LeftLowerLeg).x;
+                float yaw = (Mathf.Atan2(rt.x - rf.x, rt.z - rf.z) - Mathf.Atan2(lt.x - lf.x, lt.z - lf.z)) * .5f * Mathf.Rad2Deg;
+                string key = c.displayName + "｜" + ClipOf(pb); float[] s; if (!legs.TryGetValue(key, out s)) legs[key] = s = new float[] { 0, 0, 0, 0, 9 };
+                s[0]++; s[1] += d; s[2] += k; s[3] += yaw; s[4] = Mathf.Min(s[4], d);
+            }
+        }
+
+        // 歩いている間の、表示中の靴・足のいちばん低い点と床の差（mm。＋浮き・−沈み）。命令 sole 記号 秒（2026-12-26 モーション）
+        static string soleLetter; static double soleUntil = -1; static Dictionary<string, List<float>> soles; static int soleFrame = -1; static Vector3 solePrev; static Mesh soleMesh;
+        static void Sole(LoungeWorld w)
+        {
+            if (soles == null) return;
+            if (EditorApplication.timeSinceStartup >= soleUntil)
+            {
+                var sb = new StringBuilder("== 靴底 " + soleLetter + " " + DateTime.Now.ToString("HH:mm:ss") + " 歩行の補正 " + (ProtoBody.StrideEnabled ? "on" : "off") + "\n");
+                foreach (var kv in soles)
+                {
+                    var l = kv.Value; l.Sort(); float m = 0; foreach (var v in l) m += v;
+                    sb.AppendLine(kv.Key + "｜コマ " + l.Count + "｜最低 " + l[0].ToString("0.0") + "・5% " + l[l.Count / 20].ToString("0.0") + "・平均 " + (m / l.Count).ToString("0.0") + "・95% " + l[l.Count - 1 - l.Count / 20].ToString("0.0") + "・最高 " + l[l.Count - 1].ToString("0.0") + " mm");
+                }
+                File.AppendAllText(Path.Combine(Logs, "motion_check.txt"), sb.ToString(), new UTF8Encoding(false)); soles = null; return;
+            }
+            if (Time.frameCount == soleFrame) return; soleFrame = Time.frameCount;
+            foreach (var c in w.characters)
+            {
+                if (c == null || !c.Present || c.letter != soleLetter) continue;
+                Vector3 p = c.transform.position, mv = p - solePrev; solePrev = p;
+                if (mv.magnitude < .003f || mv.magnitude > .06f || Mathf.Abs(mv.y) > .0005f || !LoungeWorld.OnFloorLevel(p)) continue;
+                var pb = c.GetComponent<ProtoBody>(); if (pb == null || c.BodyPoseNow != BodyPose.Stand) continue;
+                if (soleMesh == null) soleMesh = new Mesh();
+                float low = 9f; bool seen = false;
+                foreach (var r in c.GetComponentsInChildren<SkinnedMeshRenderer>())
+                {
+                    if (!r.enabled || !(r.name.Contains("Shoe") || r.name.EndsWith("_Skin") || r.name.StartsWith("Body_"))) continue;
+                    if (r.isVisible) seen = true;
+                    r.BakeMesh(soleMesh, false); var q = r.transform.rotation; float oy = r.transform.position.y;
+                    foreach (var v in soleMesh.vertices) low = Mathf.Min(low, (q * v).y + oy);
+                }
+                if (low > 8f || !seen) continue;
+                string k = c.displayName + "｜" + ClipOf(pb) + "｜" + c.OutfitNow + "｜補正量 " + (pb.StrideWeight >= .99f ? "1" : pb.StrideWeight <= .01f ? "0" : "途中") + (p.y < .5f && Mathf.Abs(c.GroundLift) > .001f ? "｜外の低い地面" : "");
+                List<float> list; if (!soles.TryGetValue(k, out list)) soles[k] = list = new List<float>();
+                list.Add((low - p.y) * 1000f);
+            }
         }
 
         /// <summary>その子の脚の筋肉（人型の動かし方）の値と、体の型の範囲（Logs\motion_check.txt）</summary>

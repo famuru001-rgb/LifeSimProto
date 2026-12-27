@@ -299,6 +299,7 @@ namespace LifeSimProto
             }
             if (mobProf != null) pb.ApplyMobLook(mobProf);
             else if (isReal) pb.SetupKnee(letter);   // ひざの角度表 Char（記号）_knee があれば読む（2026-11-22 S08）
+            pb.CaptureStride(letter);
             return pb;
         }
 
@@ -698,6 +699,7 @@ namespace LifeSimProto
                 model.localPosition = Vector3.zero;
             }
             if (snapOff != Vector3.zero) model.localPosition += Quaternion.Inverse(transform.rotation) * snapOff;
+            UpdateSeatFit(dt, pose, hOn, appeared || standJump || d.magnitude >= 2.5f);   // 椅子の座る位置：腰を座面の上へ（2026-12-25 famuru「直して」。ProtoBody.SeatFit.cs）
             // 浜の砂・階段・桟橋の上では見た目だけ下げる（歩く網は床の高さ。2026-11-08 家具のチャット）
             if (transform.position.y < 0.5f) { float gl = CampusPreview.GroundLift(transform.position); if (gl != 0f) model.localPosition += Quaternion.Inverse(transform.rotation) * (Vector3.up * gl); }
 
@@ -828,7 +830,8 @@ namespace LifeSimProto
             }
             // 正座で居眠り：首を前に落とす（動きの上から。2026-10-30 モーション）
             // 足の裏を床・階段・坂へ、座ったらお尻を座面へ（2026-11-09 IK の C。ProtoBody.Ground.cs）
-            UpdateGround(dt, pose, clip != null && !hOn);
+            bool striding = ApplyStride(dt, pose, clip, hOn);
+            if (!striding) UpdateWalkGround(dt, pose, clip != null && !hOn);
             dozeW = Mathf.MoveTowards(dozeW, clip != null && pose == BodyPose.SitFloor && dozingNow ? 1f : 0f, dt / 0.8f);
             if (dozeW > 0f)
             {
@@ -837,7 +840,8 @@ namespace LifeSimProto
             }
             // 話し相手・先生・作業の物のほうへ首と頭を向ける（動きの上から。2026-11-07 IK の A）
             // 二人の動き：手を相手の体に合わせる（2026-11-08 IK の B。ProtoBody.Reach.cs）
-            string walkReach = !testMode && !hOn ? sim.WalkReachClip : null;   // 手をつないで・腕を組んで歩く間は、止まっていても手を合わせる
+            UpdateStandPosture(dt, pose, clip, talking, hOn);   // 2026-12-25 立ち姿の姿勢を起こす（ProtoBody.Posture.cs。今はラフィーナだけ）
+            string walkReach = !testMode && !hOn && !GuidedGrip ? sim.WalkReachClip : null;   // 手をつないで・腕を組んで歩く間は、止まっていても手を合わせる
             UpdateReach(hOn ? hName : walkReach, dt, clip != null && (hOn || walkReach != null));
             UpdateLook(dt, clip != null && !hOn && pose != BodyPose.Lie && pose != BodyPose.LieFloor && pose != BodyPose.Soak && !dozingNow && !(testMode ? testEyesClosed : sim.EyesClosedNow));
             if (pose != BodyPose.SitFloor && floorPhase != FloorPhase.Up) floorPhase = FloorPhase.None;
@@ -856,7 +860,7 @@ namespace LifeSimProto
             UpdateFace(dt, eyesClosed, speaking, face);
             UpdateCorrectives(dt, pose);
             UpdateArmDown();   // 上着などの「腕を下ろす」補正（モブとヒロイン。ProtoBody.Mob.cs。ヒロインは 2026-11-17 AA02 から）
-            if (clip != null && pose == BodyPose.Stand && !hOn) StraightenFeet();
+            if (!striding && clip != null && pose == BodyPose.Stand && !hOn) StraightenFeet();
             UpdateKnee();   // ひざの形のキー（角度表。ProtoBody.Knee.cs。2026-11-22 S08）：動きと足の合わせのあと、揺れの前
             if (FastWatch) FastWatchStep(dt);
             if (TraceWho == sim && sim != null && Time.time < TraceUntil && hips != null && TraceLog.Length < 2000000)
@@ -865,10 +869,11 @@ namespace LifeSimProto
                 double ct = graph.IsValid() && mixer.GetInput(0).IsValid() ? mixer.GetInput(0).GetTime() : -1;
                 TraceLog.AppendLine(Time.time.ToString("0.000") + "\t" + dt.ToString("0.0000") + "\t" + transform.position.x.ToString("0.000") + "\t" + transform.position.z.ToString("0.000") + "\t" + hl.x.ToString("0.000") + "\t" + hl.y.ToString("0.000") + "\t" + hl.z.ToString("0.000") + "\t" + hips.position.x.ToString("0.000") + "\t" + hips.position.z.ToString("0.000") + "\t" + (curClip != null ? curClip.name : "-") + "\t" + ct.ToString("0.000") + "\t" + fade.ToString("0.00") + "\t" + sim.state + "\t" + sim.actionText);
             }
+            UpdateSkirtDrive(dt, pose);   // 2026-12-26 スカート（ProtoBody.Skirt.cs。形のキー Skirt_… があるキャラだけ。今はラフィーナ）
             // 2026-10-30（軽量化のチャット）：揺れは画面に映っている子だけ計算する（映っていない子はそのまま止め、映ったら元の形から始める）
             if (!PerfProbe.NoSway)
             {
-                if (AnyVisible() && BigOnScreen()) { long ts = PerfProbe.Stamp(); PrepareExtraHits(pose); UpdateSprings(dt, springsAsleep); ExtraDebugText(); springsAsleep = false; PerfProbe.Add(PerfProbe.Sway, ts); }
+                if (AnyVisible() && BigOnScreen()) { long ts = PerfProbe.Stamp(); UpdateWings(dt, pose, hOn); PrepareWalkHits(pose, hOn); UpdateSprings(dt, springsAsleep); ExtraDebugText(); springsAsleep = false; PerfProbe.Add(PerfProbe.Sway, ts); }
                 else springsAsleep = true;
             }
         }
@@ -940,7 +945,7 @@ namespace LifeSimProto
                     Material t;
                     if (!toonCache.TryGetValue(src, out t) || t == null)
                     {
-                        t = new Material(toonShader);
+                        t = new Material(ToonShaderFor(src.name));   // 2026-12-25 キャラY_サラ：材質名に Sheer があれば透ける布（ProtoBody.Sheer.cs）
                         t.name = src.name + "_Toon";
                         Texture tex = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : (src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null);
                         if (tex != null) t.SetTexture("_BaseMap", tex);
@@ -1362,6 +1367,8 @@ namespace LifeSimProto
             lastSpringRoot = transform.position;
             SetupHitShapes();
             SetupLegShapes();
+            SetupSkirtDrive();   // 2026-12-26 スカートを脚の角度に合わせた布の形で動かす（ProtoBody.Skirt.cs）
+            SetupWings();   // 2026-12-25 翼を動かす（ProtoBody.Wings.cs）
             SetupTailBack();   // 2026-11-25 本体：しっぽの上着の当たり判定（ProtoBody.Tail.cs）
         }
 
@@ -1717,6 +1724,7 @@ namespace LifeSimProto
             float h = dt / n;
             foreach (var s in springs)
             {
+                if (s.kind == 1 && SkirtDriven) continue;   // スカートは ProtoBody.Skirt.cs で動かした
                 s.bone.localRotation = s.restLocal;
                 if (s.stretchAxis >= 0) s.bone.localScale = s.restScale;
                 Vector3 root = s.bone.position;
@@ -1793,7 +1801,7 @@ namespace LifeSimProto
             if (want)
             {
                 Vector3 from = hd.position;
-                Vector3 local = Quaternion.Inverse(transform.rotation) * (tp - from);
+                Vector3 local = Quaternion.Inverse(BodyYaw) * (tp - from);   // 椅子では見た目の体の向きから（2026-12-25 ProtoBody.SeatFit.cs）
                 float horiz = new Vector2(local.x, local.z).magnitude;
                 if (horiz < 0.15f && Mathf.Abs(local.y) < 0.15f) want = false;   // 近すぎる（自分の頭の中など）
                 else
@@ -1818,7 +1826,7 @@ namespace LifeSimProto
             float animYaw = HeadYawToChest(hd);
             yaw = Mathf.Lerp(yaw, Mathf.Clamp(yaw, -LookTotalMax - animYaw, LookTotalMax - animYaw), lookW);
             Vector3 up = transform.up;
-            Vector3 right = Quaternion.AngleAxis(yaw, up) * transform.right;
+            Vector3 right = Quaternion.AngleAxis(yaw, up) * (BodyYaw * Vector3.right);
             if (nk != null && nk != hd)
             {
                 float s = LookNeckShare;

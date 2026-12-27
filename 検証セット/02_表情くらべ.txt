@@ -1,0 +1,16 @@
+# 顔に寄って、表情を順に（1つ3秒）
+pose {対象} stand
+cam face {対象}
+face {対象} Normal
+wait 3
+face {対象} Smile
+wait 3
+face {対象} Shy
+wait 3
+face {対象} Sad
+wait 3
+face {対象} Angry
+wait 3
+face {対象} Surprised
+wait 3
+face {対象} auto

@@ -4335,6 +4335,7 @@ namespace LifeSimProto
         {
             get
             {
+                if (verifyOutfit != null) return verifyOutfit;   // 検証パネル（2026-12-27）
                 if (state == State.Bathing) return "Towel";
                 if (state == State.Sleeping && !napping && !dozing) return "Sleep";
                 // プールと浜辺では水着（昼だけ。水着の服がない子はいつもの服のまま。famuru 2026-11-08）
@@ -4349,6 +4350,7 @@ namespace LifeSimProto
         {
             get
             {
+                if (verifyFace != null) return verifyFace;   // 検証パネル（2026-12-27）
                 if (!string.IsNullOrEmpty(bubble))
                 {
                     if (bubble.Contains("♪") || bubble.Contains("♥") || bubble.Contains("♡") || bubble.Contains("ふふ")) return "Smile";

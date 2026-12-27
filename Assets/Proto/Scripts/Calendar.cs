@@ -46,6 +46,7 @@ namespace LifeSimProto
 
         public static Weather WeatherOf(int day)
         {
+            if (VerifyTool.WeatherForce >= 0) return (Weather)VerifyTool.WeatherForce;   // 検証パネルの決め打ち（2026-12-27）
             var rnd = new System.Random(day * 7307 + 11);
             double r = rnd.NextDouble();
             switch (Season(day))

@@ -38,6 +38,16 @@ namespace LifeSimProto.EditorTools
                     File.WriteAllText(Path.Combine(Logs, "posedump_result.txt"), result.ToString(), new UTF8Encoding(false));
                     return;
                 }
+                if (a.Length > 0 && a[0] == "face")   // 2026-11-29 取り込み：表情の形のキーの写真（face （記号） （保存先））
+                {
+                    string[] r = a.Length > 1 ? a[1].Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries) : new string[0];
+                    LifeSimProto.FaceKeyShots.Letter = r.Length > 0 ? r[0].ToUpperInvariant() : "C";
+                    LifeSimProto.FaceKeyShots.SubDir = r.Length > 1 ? r[1] : "表情_" + LifeSimProto.FaceKeyShots.Letter;
+                    new GameObject("FaceKeyShots").AddComponent<LifeSimProto.FaceKeyShots>();
+                    result.AppendLine("face: started " + LifeSimProto.FaceKeyShots.Letter + " " + LifeSimProto.FaceKeyShots.SubDir);
+                    File.WriteAllText(Path.Combine(Logs, "posedump_result.txt"), result.ToString(), new UTF8Encoding(false));
+                    return;
+                }
                 if (a.Length > 0 && a[0] == "outfit")   // 2026-11-16：服ごとの全身（outfit （記号） （保存先））
                 {
                     string[] r = a.Length > 1 ? a[1].Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries) : new string[0];
@@ -45,6 +55,26 @@ namespace LifeSimProto.EditorTools
                     LifeSimProto.OutfitShots.SubDir = r.Length > 1 ? r[1] : "服_" + LifeSimProto.OutfitShots.Letter;
                     new GameObject("OutfitShots").AddComponent<LifeSimProto.OutfitShots>();
                     result.AppendLine("outfit: started " + LifeSimProto.OutfitShots.Letter + " " + LifeSimProto.OutfitShots.SubDir);
+                    File.WriteAllText(Path.Combine(Logs, "posedump_result.txt"), result.ToString(), new UTF8Encoding(false));
+                    return;
+                }
+                if (a.Length > 0 && a[0] == "skirtrec")   // 2026-12-26 キャラE_ラフィーナ：本番の住人の骨の動きを毎コマ記録（skirtrec （記号） （保存名） （秒））
+                {
+                    string[] r = a.Length > 1 ? a[1].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries) : new string[0];
+                    LifeSimProto.SkirtRec.Letter = r.Length > 0 ? r[0].ToUpperInvariant() : "E"; LifeSimProto.SkirtRec.Tag = r.Length > 1 ? r[1] : "a"; LifeSimProto.SkirtRec.Test = LifeSimProto.SkirtRec.Tag.StartsWith("test");
+                    float sec; LifeSimProto.SkirtRec.Seconds = r.Length > 2 && float.TryParse(r[2], out sec) ? sec : 60f;
+                    new GameObject("SkirtRec").AddComponent<LifeSimProto.SkirtRec>();
+                    result.AppendLine("skirtrec: started " + LifeSimProto.SkirtRec.Letter);
+                    File.WriteAllText(Path.Combine(Logs, "posedump_result.txt"), result.ToString(), new UTF8Encoding(false));
+                    return;
+                }
+                if (a.Length > 0 && a[0] == "posture")   // 2026-12-25 キャラE_ラフィーナ：立ち姿の姿勢を起こす前と後のくらべ（posture （記号） （保存先））
+                {
+                    string[] r = a.Length > 1 ? a[1].Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries) : new string[0];
+                    LifeSimProto.PostureShots.Letter = r.Length > 0 ? r[0].ToUpperInvariant() : "E";
+                    LifeSimProto.PostureShots.SubDir = r.Length > 1 ? r[1] : "姿勢を起こす_" + LifeSimProto.PostureShots.Letter;
+                    new GameObject("PostureShots").AddComponent<LifeSimProto.PostureShots>();
+                    result.AppendLine("posture: started " + LifeSimProto.PostureShots.Letter + " " + LifeSimProto.PostureShots.SubDir);
                     File.WriteAllText(Path.Combine(Logs, "posedump_result.txt"), result.ToString(), new UTF8Encoding(false));
                     return;
                 }

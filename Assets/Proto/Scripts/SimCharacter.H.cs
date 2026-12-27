@@ -1050,7 +1050,7 @@ namespace LifeSimProto
                 Say(f, "after");
             }
 
-            void End()
+            internal void End()   // 検証パネルからも呼ぶ（SimCharacter.Verify.cs。2026-12-27）
             {
                 ended = true;
                 foreach (var j in joining) j.CancelPrivateSelf();

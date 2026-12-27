@@ -102,7 +102,7 @@ namespace LifeSimProto
 
         bool SlideShown(SlidePanel p)
         {
-            if (p == slideDetail) return selected != null;
+            if (p == slideDetail) return selected != null && !verifyOpen;
             if (p == slideRomance) return world.romance != null && world.RomanceTarget != null;
             return true;
         }

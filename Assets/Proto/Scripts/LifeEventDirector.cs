@@ -79,6 +79,7 @@ namespace LifeSimProto
             double now = w.Now;
             for (int i = runs.Count - 1; i >= 0; i--) Step(runs[i], now);
             runs.RemoveAll(r => r.phase == LifeRun.Phase.Done);
+            if (VerifyTool.NoAuto) { nextCheck = now + CheckEvery; return; }   // 検証パネル：勝手なできごとを起こさない（2026-12-27）
             if (now >= nextCheck) { nextCheck = now + CheckEvery; CheckTimed(now); }
             if (now >= nextAreaCheck) { nextAreaCheck = now + 0.5; CheckFArea(); CheckFBath(); CheckAfterPrivate(); }
         }

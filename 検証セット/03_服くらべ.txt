@@ -1,0 +1,12 @@
+# 制服・私服・寝間着・水着を順に（1つ4秒）
+pose {対象} stand
+cam diag {対象}
+outfit {対象} Uniform
+wait 4
+outfit {対象} Casual
+wait 4
+outfit {対象} Sleep
+wait 4
+outfit {対象} Swim
+wait 4
+outfit {対象} auto

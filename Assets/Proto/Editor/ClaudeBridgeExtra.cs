@@ -79,6 +79,9 @@ namespace LifeSimProto.EditorTools
                 case "goto":
                 case "wall":
                 case "toonshadow":
+                case "posture":
+                case "skirtdrive":
+                case "wing":
                 case "tailhit":
                 case "faceskinshots":
                 case "knee":
@@ -102,6 +105,9 @@ namespace LifeSimProto.EditorTools
                 case "usagevideo":
                 case "hpreview":
                 case "life":
+                case "verify":
+                case "uiclick":
+                case "uikey":
                 case "hpreviewshot":
                 case "skirtlegshots":
                 case "skirtleg":
@@ -423,6 +429,47 @@ namespace LifeSimProto.EditorTools
                         FaceSkinShots.Talk = a.Length > 3 && a[3] == "talk";
                         new GameObject("FaceSkinShots").AddComponent<FaceSkinShots>();
                         log.AppendLine("faceskinshots: started " + FaceSkinShots.Letters + " " + FaceSkinShots.Tag);
+                        break;
+                    }
+                    case "skirtdrive":
+                    {
+                        // 2026-12-26 スカートを脚の角度に合わせた布の形で動かす（ProtoBody.Skirt.cs）。skirtdrive on／off／info
+                        string m = a.Length > 1 ? a[1] : "info";
+                        if (m == "on") ProtoBody.SkirtDriveEnabled = true; else if (m == "off") ProtoBody.SkirtDriveEnabled = false; else if (m == "power" && a.Length > 2) ProtoBody.SkirtSwayPower = float.Parse(a[2]);   // 揺れの強さ（1＝決めた強さ）
+                        foreach (var c in w.characters)
+                        {
+                            var pb = c.GetComponent<ProtoBody>();
+                            if (pb != null && c.Letter == "E") log.AppendLine("  " + c.displayName + "：" + pb.DebugClipNow() + "｜" + pb.SkirtDriveDebug);
+                        }
+                        break;
+                    }
+                    case "posture":
+                    {
+                        // 2026-12-25 立ち姿の姿勢を起こす（ProtoBody.Posture.cs）。posture on／off／info
+                        string m = a.Length > 1 ? a[1] : "info";
+                        if (m == "on") ProtoBody.PostureEnabled = true; else if (m == "off") ProtoBody.PostureEnabled = false;
+                        log.AppendLine("posture: " + (ProtoBody.PostureEnabled ? "on" : "off"));
+                        foreach (var c in w.characters)
+                        {
+                            var pb = c.GetComponent<ProtoBody>();
+                            if (pb != null && ProtoBody.StandFixes.ContainsKey(c.Letter ?? "")) log.AppendLine("  " + c.displayName + "：" + pb.DebugClipNow() + "｜" + pb.PostureDebug);
+                        }
+                        break;
+                    }
+                    case "wing":
+                    {
+                        // 2026-12-25 翼を動かす（ProtoBody.Wings.cs）。wing auto／fold／wide／normal／droop／on／off／info
+                        string m = a.Length > 1 ? a[1] : "info";
+                        if (m == "auto") ProtoBody.WingTest = float.NaN;
+                        else if (m == "fold") ProtoBody.WingTest = 1f;
+                        else if (m == "wide") ProtoBody.WingTest = -1f;
+                        else if (m == "normal") ProtoBody.WingTest = 0f;
+                        else if (m == "droop") ProtoBody.WingTest = 2f;
+                        else if (m == "on") ProtoBody.WingEnabled = true;
+                        else if (m == "off") ProtoBody.WingEnabled = false;
+                        log.AppendLine("wing: " + (ProtoBody.WingEnabled ? "on" : "off") + " test=" + ProtoBody.WingTest);
+                        foreach (var pb in Object.FindObjectsByType<ProtoBody>(FindObjectsSortMode.None))
+                            if (pb.HasWings) log.AppendLine("  " + pb.name + "：" + pb.WingDebug);
                         break;
                     }
                     case "tailhit":
@@ -747,6 +794,15 @@ namespace LifeSimProto.EditorTools
                         else log.AppendLine(LifeSimProto.PerfProbe.Begin(a.Length > 2 ? a[2] : "測定", float.Parse(s1, System.Globalization.CultureInfo.InvariantCulture)));
                         break;
                     }
+                    case "uiclick":   // ゲーム画面のボタンを押す：uiclick x y（高さ1080の座標。2026-12-27 本体。ClaudeUiClick.cs）
+                        log.AppendLine("uiclick: " + ClaudeUiClick.Click(w, float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture), float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture)));
+                        break;
+                    case "uikey":     // キーを押す：uikey f7
+                        log.AppendLine("uikey: " + ClaudeUiClick.Press(a[1]));
+                        break;
+                    case "verify":   // 検証の道具（2026-12-27。VerifyTool.cs。F7 のパネルと同じ）：verify help で一覧
+                        log.AppendLine("verify: " + LifeSimProto.VerifyTool.Run(cmd.Length > 6 ? cmd.Substring(6) : "help"));
+                        break;
                     case "life":   // 生活のできごと（2026-11-02）：life [stat|reload|check|run ID 主役 相手|pick 番号|clear]
                     {
                         if (LifeSimProto.LifeEventDirector.Instance == null) { log.AppendLine("life: できごとの仕組みがない"); break; }

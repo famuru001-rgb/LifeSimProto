@@ -48,6 +48,7 @@ namespace LifeSimProto
             var seatPts = new List<Vector3>();
             foreach (var s in w.seats) if (s != null && s.kind == SeatKind.Sit && !s.floorSeat) seatPts.Add(s.position);
             foreach (var s in w.classSeats) if (s != null) seatPts.Add(s.position);
+            foreach (var q in w.pois) if (q != null && q.seated && q.slots != null) seatPts.AddRange(q.slots);   // 机の椅子（2026-12-25）
             int nG = 0, nS = 0;
             var stairNames = new List<string>();
             foreach (var mf in Object.FindObjectsByType<MeshFilter>(FindObjectsSortMode.None))
@@ -157,11 +158,11 @@ namespace LifeSimProto
             if (sit)
             {
                 float top;
-                Vector3 hp = new Vector3(hips.position.x, baseY, hips.position.z);
+                Vector3 hp = SeatGroundPoint(baseY);   // 腰の行き先の真上（2026-12-25 ProtoBody.SeatFit.cs）
                 if (SeatBelow(hp, 1.0f, 0.2f, out top) && top > baseY + 0.12f && top < baseY + 0.95f)
                 {
                     float butt = hips.position.y - SeatButt * Mathf.Max(1f, height);
-                    want = Mathf.Clamp(top - butt, -0.35f, 0.35f);
+                    want = SeatDownShift(Mathf.Clamp(top - butt, -0.35f, 0.35f));
                     why = "座面 " + ((top - baseY) * 100f).ToString("0") + "cm";
                 }
                 else
@@ -171,7 +172,7 @@ namespace LifeSimProto
                     if (Physics.Raycast(hp + Vector3.up * 1.0f, Vector3.down, out h2, 1.2f, ~0, QueryTriggerInteraction.Ignore)) under = h2.collider.name + "(" + ((h2.point.y - baseY) * 100f).ToString("0") + "cm)";
                     why = "座面が見つからない（真下：" + under + "・席 " + (sim.SeatNow != null ? sim.SeatNow.label : "なし") + "）";
                 }
-                why += "・腰の骨 " + ((hips.position.y - baseY) * 100f).ToString("0") + "cm・背 " + (height * 100f).ToString("0") + "cm";
+                why += "・腰の骨 " + ((hips.position.y - baseY) * 100f).ToString("0") + "cm・背 " + (height * 100f).ToString("0") + "cm" + seatFitInfo;
             }
             else if (stand)
             {
@@ -182,6 +183,7 @@ namespace LifeSimProto
                     if (Mathf.Abs(gy - baseY) > 0.02f) { stairFrames++; stairMaxShift = Mathf.Max(stairMaxShift, Mathf.Abs(gy - baseY)); }
                 }
             }
+            if (stand) want = SeatRiseShift(want);
             groundShift = Mathf.Lerp(groundShift, want, k);
             if (Mathf.Abs(groundShift) > 0.001f) model.position += Vector3.up * groundShift;
 
@@ -229,7 +231,7 @@ namespace LifeSimProto
             if (a == null || b == null || c == null) return "";
             Quaternion keep = c.rotation;
             float before = goal.y - c.position.y;
-            TwoBoneIK(a, b, c, goal, -transform.forward);
+            TwoBoneIK(a, b, c, goal, -(BodyYaw * Vector3.forward));
             c.rotation = keep;
             return "（" + (before * 100f).ToString("0") + "cm）";
         }

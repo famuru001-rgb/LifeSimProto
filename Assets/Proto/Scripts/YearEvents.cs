@@ -23,7 +23,7 @@ namespace LifeSimProto
     /// 会場（大講堂・湖・中庭など）はまだないので、学校の行事はみんなが出かけて、帰ってきたら結果と思い出が残る。
     /// 寮の評判は行事の成功や試験で上がる（新しい場所や家具を開く目安）。
     /// </summary>
-    public class YearEvents : MonoBehaviour
+    public partial class YearEvents : MonoBehaviour
     {
         const int Spring = 0, Summer = 1, Autumn = 2, Winter = 3;
         const int Light = 0, Fire = 1, Water = 2, Wind = 3, Earth = 4, Moon = 5, Star = 6;
@@ -85,6 +85,7 @@ namespace LifeSimProto
             int day = world.Day;
             foreach (var e in All)
             {
+                if (VerifyTool.NoAuto) break;   // 検証パネル：勝手な行事を起こさない（2026-12-27）
                 if (e.season != Calendar.Season(day) || e.weekday != Calendar.Weekday(day)) continue;
                 string k = e.key + day;
                 if (!started.Contains(k) && m >= e.startHour * 60f && m < (e.startHour + e.hours) * 60f) Begin(e, k);

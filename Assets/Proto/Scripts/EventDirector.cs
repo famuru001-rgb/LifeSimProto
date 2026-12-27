@@ -10,7 +10,7 @@ namespace LifeSimProto
     /// 恋愛：デート（休日13時）・手作りお菓子
     /// 天気：雨や雪の日は散歩に出ない（キャラ側で判断）
     /// </summary>
-    public class EventDirector : MonoBehaviour
+    public partial class EventDirector : MonoBehaviour
     {
         LoungeWorld world;
         int lastDay = -1;
@@ -88,6 +88,7 @@ namespace LifeSimProto
 
         void CheckTimed()
         {
+            if (VerifyTool.NoAuto) return;   // 検証パネル：勝手な行事を起こさない（2026-12-27）
             float m = world.MinuteOfDay;
             int day = world.Day;
             var hol = world.holidayWeekdays;
