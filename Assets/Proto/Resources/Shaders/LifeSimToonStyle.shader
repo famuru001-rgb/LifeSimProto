@@ -5,6 +5,7 @@
 // ・髪：頭のまわりのつやの輪（天使の輪）と、毛の流れのつや
 // ・服：黒い服でも形が分かる、ふちの光と広いつや
 // ・影の色：塗りの色の鮮やかさを残した影・2段めの影
+// ・水着の艶（2026-12-30 famuru「水着の質感を絵のような艶のある質感に」）：Renderer ごとの値の 8〜15 ビットが艶の強さ（ProtoBody.ToonStyle.cs の SwimMark）
 Shader "LifeSim/ToonStyle"
 {
     Properties
@@ -124,7 +125,12 @@ Shader "LifeSim/ToonStyle"
         float4 _LSHeadFwd[LS_HEADS];
         float4 _LSHeadUp[LS_HEADS];
 
-        uint HeadIndex() { uint k = unity_RendererUserValue; return k < LS_HEADS ? k : 0; }
+        uint HeadIndex() { uint k = unity_RendererUserValue & 0xFFu; return k < LS_HEADS ? k : 0; }
+
+        // 水着の艶（ProtoBody.ToonStyle.cs の SwimValues が入れる。値が来ていないときは 0＝艶なし）
+        float4 _LSSwimA;   // x＝全体の強さ・y＝はっきりした照り・z＝まわりのやわらかい明るみ・w＝地の色を深くする量
+        float4 _LSSwimB;   // x＝照りの大きさ・y＝照りのふちのぼかし・z＝たてに伸ばす量・w＝下のふちの照り返し
+        half SwimGloss() { return (half)(((unity_RendererUserValue >> 8) & 0xFFu) / 255.0 * _LSSwimA.x); }
 
         // 顔の所だけ 1（頭の真ん中から近く、前を向いた所。首へはなだらかに 0）
         half FaceMask(float3 posWS, uint k)
@@ -178,9 +184,9 @@ Shader "LifeSim/ToonStyle"
                 return o;
             }
 
-            half Ramp(half ndl, half step0)
+            half Ramp(half ndl, half step0, half softAdd = 0.0h)
             {
-                half st = step0 + (half)_LSShadeStepAdd, sf = _ShadeSoftness + (half)_LSShadeSoftAdd;
+                half st = step0 + (half)_LSShadeStepAdd, sf = _ShadeSoftness + (half)_LSShadeSoftAdd + softAdd;
                 return smoothstep(st - sf, st + sf, ndl);
             }
 
@@ -208,6 +214,9 @@ Shader "LifeSim/ToonStyle"
 
                 // 塗りの色の鮮やかさを残した影の色
                 half mx = max(max(baseCol.r, baseCol.g), max(baseCol.b, 0.02h));
+                half3 vivid = baseCol.rgb / mx;
+                half swim = SwimGloss();
+                baseCol.rgb *= lerp(half3(1,1,1), lerp(vivid, half3(1,1,1), 0.55h) * 0.90h, saturate(swim * (half)_LSSwimA.w));   // 水着：地の色を少し深くして、照りとの差を出す
                 half3 shadeTint = lerp(_ShadeColor.rgb, _FaceShade.rgb, fm);      // 顔と服が1枚の絵のキャラでも、顔は肌の影の色に
                 half3 shade = baseCol.rgb * shadeTint * lerp(half3(1,1,1), baseCol.rgb / mx, _ShadeSat);
 
@@ -216,14 +225,14 @@ Shader "LifeSim/ToonStyle"
 
                 // 太陽・月の光。顔では、影の地図を引く位置を光の側へ出して、前髪の影を拾わない（建物の影は受ける）
                 Light ml0 = GetMainLight();
-                float3 sp = i.positionWS + n * _LSShadowNormalOffset + ml0.direction * (0.30 * fm);
+                float3 sp = i.positionWS + n * _LSShadowNormalOffset + ml0.direction * (0.30 * fm + 0.12 * saturate(swim) * (1.0 - fm));   // 水着も、体の丸みが自分に落とす影の段々を拾わない（腕や髪・建物の影は受ける）
                 Light ml = GetMainLight(TransformWorldToShadowCoord(sp));
                 ml.shadowAttenuation = lerp(ml.shadowAttenuation, 1.0h, (half)saturate(_LSShadowIgnore));
                 half att = lerp(ml.shadowAttenuation, smoothstep(0.22h, 0.78h, ml.shadowAttenuation), _ShadowSharp);
                 float3 ld = ml.direction;
                 ld = normalize(ld - hU * dot(ld, hU) * (_FaceFlat * fm));
                 half ndl = dot(ns, ld);
-                half r1 = Ramp(ndl, _ShadeStep);
+                half r1 = Ramp(ndl, _ShadeStep, 0.10h * saturate(swim));   // 水着は影の境目をやわらかく
                 half r2 = Ramp(ndl, _Shade2Step);
                 half3 dark = lerp(shade * _Shade2Color.rgb, shade, r2);
                 half lm = r1 * att;
@@ -299,6 +308,31 @@ Shader "LifeSim/ToonStyle"
                     half sh1 = pow(saturate(dot(n, hv)), 9.0h);
                     sh1 = lerp(sh1, Edge(sh1, 0.5h, 0.35h, 0.5h), _GlossSharp * 0.5h);
                     col += _SheenColor.rgb * (0.05h + baseCol.rgb * 0.10h) * sh1 * _Sheen * (1.0h - fm) * wash;
+                }
+
+                // 水着：絵のような艶（照りは見る向きに合わせて上の方に置き、光の来る側へ寄せる。部屋の中でも消えない）
+                if (swim > 0.001h)
+                {
+                    float3 cR = UNITY_MATRIX_V[0].xyz, cU = UNITY_MATRIX_V[1].xyz;
+                    float side = clamp(dot(ml.direction, cR) * 2.0, -1.0, 1.0);
+                    float3 hg = normalize(v + cU * 0.42 + cR * (0.42 * side));
+                    float3 dn = n - hg;
+                    dn -= cU * dot(dn, cU) * _LSSwimB.z;
+                    float dg = length(dn);
+                    half glow = (half)exp(-dg * dg * 3.2);
+                    half core = (half)smoothstep(_LSSwimB.x + _LSSwimB.y, _LSSwimB.x - _LSSwimB.y, dg);
+                    half3 swash = lcol * lerp(0.42h, 0.72h, att) + ambient * 0.6h;   // 明るさは面の向きで切らず、日なた・日かげのちがいだけ
+                    half3 tone = lerp(vivid, half3(1,1,1), 0.62h);
+                    half3 g2 = vivid * (0.05h + mx * 0.34h) * glow * (half)_LSSwimA.z + tone * (0.16h + mx * 0.34h) * core * (half)_LSSwimA.y;
+                    half edge = smoothstep(0.50h, 0.92h, 1.0h - saturate(dot(n, v))) * saturate(0.45h - (half)dot(n, cU) * 0.75h);
+                    g2 += (baseCol.rgb * 0.60h + 0.06h) * half3(0.86h, 0.90h, 1.0h) * edge * (half)_LSSwimB.w;
+                    // 白や淡い色は、明るさが上限に近くて照りが見えないので、照りの外側へうすい色の影を足して差を出す
+                    half pale = smoothstep(0.50h, 0.92h, dot(baseCol.rgb, half3(0.30h, 0.59h, 0.11h)));
+                    half3 veil = half3(0.72h, 0.76h, 0.90h) * lerp(half3(1,1,1), vivid, 0.45h);
+                    half open = saturate(smoothstep(0.35h, 0.95h, glow) + core);
+                    g2 *= 1.0h - 0.45h * pale * (1.0h - core);
+                    col = min(col, 1.0h) * lerp(half3(1,1,1), lerp(veil, half3(1,1,1), open), pale * saturate(swim * (half)_LSSwimA.w));
+                    col += g2 * swim * swash;
                 }
 
                 // ランプなどの光

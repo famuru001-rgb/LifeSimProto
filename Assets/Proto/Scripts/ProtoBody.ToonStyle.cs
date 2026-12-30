@@ -93,7 +93,7 @@ namespace LifeSimProto
         {
             styleShader = null; styleLooked = false; styleBodies.Clear(); styleKeep.Clear();
             System.Array.Clear(headOwner, 0, HeadSlots);
-            ToonStyleNow = ToonStyleDefault;
+            ToonStyleNow = ToonStyleDefault; SwimGlossNow = SwimGlossDefault;
             if (styleHooked) { RenderPipelineManager.beginContextRendering -= SendHeads; styleHooked = false; }
         }
 
@@ -114,10 +114,42 @@ namespace LifeSimProto
             }
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             {
-                var sk = r as SkinnedMeshRenderer; if (sk != null) { sk.SetShaderUserValue((uint)headSlot); continue; }
-                var mr = r as MeshRenderer; if (mr != null) mr.SetShaderUserValue((uint)headSlot);
+                uint mark = (uint)headSlot | (SwimMark(r) << 8);
+                var sk = r as SkinnedMeshRenderer; if (sk != null) { sk.SetShaderUserValue(mark); continue; }
+                var mr = r as MeshRenderer; if (mr != null) mr.SetShaderUserValue(mark);
             }
+            SetSwimGloss(SwimGlossNow);
             if (ToonStyleNow != 0) StyleMaterials(this, new HashSet<Material>());
+        }
+
+        // ---- 水着の艶（2026-12-30 famuru「水着の質感を絵のような艶のある質感に」）
+        // 材質は制服や下着と同じ物を使っている子がいるので、材質ではなく部品（Outfit_Swim_…）に印を付けて、シェーダーの中で艶を足す
+        public static int SwimGlossDefault = 2;
+        public static int SwimGlossNow = SwimGlossDefault;
+        public static readonly string[] SwimGlossNames = { "なし", "ひかえめ", "しっかり" };
+
+        /// <summary>水着の部品なら艶の強さ（0〜255）。肌の部品・透けるパレオ・水着でない部品は 0。フリルやひもは弱く。</summary>
+        static uint SwimMark(Renderer r)
+        {
+            string n = r.gameObject.name;
+            if (!n.StartsWith("Outfit_Swim_") || n.Contains("Skin") || n.Contains("Pareo")) return 0;
+            foreach (var m in r.sharedMaterials) if (m != null && PartOf(m.name, n) != ToonPart.Cloth) return 0;
+            return n.Contains("Trim") ? 150u : 255u;
+        }
+
+        public static string SetSwimGloss(int k)
+        {
+            SwimGlossNow = Mathf.Clamp(k, 0, SwimGlossNames.Length - 1);
+            SwimValues(SwimGlossNow == 0 ? 0f : SwimGlossNow == 1 ? 0.55f : 1f, 1.25f, 1.1f, 1f, 0.16f, 0.065f, 0.6f, 1.2f);
+            return "水着の艶：" + SwimGlossNames[SwimGlossNow];
+        }
+
+        /// <summary>値を直に入れる（見ながら合わせる用）。強さ・照り・明るみ・地の色の深さ・照りの大きさ・ふちのぼかし・たて伸ばし・照り返し。</summary>
+        public static string SwimValues(float all, float core, float glow, float deep, float size, float soft, float tall, float edge)
+        {
+            Shader.SetGlobalVector("_LSSwimA", new Vector4(all, core, glow, deep));
+            Shader.SetGlobalVector("_LSSwimB", new Vector4(size, Mathf.Max(0.01f, soft), Mathf.Clamp01(tall), edge));
+            return "水着の艶の値 " + all + " " + core + " " + glow + " " + deep + " " + size + " " + soft + " " + tall + " " + edge;
         }
 
         /// <summary>頭の位置と向きを、描く直前にまとめて送る。</summary>

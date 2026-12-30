@@ -132,10 +132,14 @@ namespace LifeSimProto
         { { "feminine", "SitFloor_Yoko" }, { "proud", "SitFloor" }, { "normal", "SitFloor" }, { "happy", "SitFloor_Girl" }, { "childish", "SitFloor_Girl" }, { "active", "SitFloor_Agura" }, { "masculinity", "SitFloor_Agura" } };
         static readonly string[] ChairAll = { "Sit_Closed", "Sit_Normal", "Sit_Open" };
         static readonly string[] FloorAll = { "SitFloor", "SitFloor_Yoko", "SitFloor_Girl", "SitFloor_Agura" };
+        // 座り方だけをキャラごとに決める（らしさの表に入れると、歩き方・おじぎも変わるため）。いちばん先に見る
+        static readonly Dictionary<string, string> ChairByLetter = new Dictionary<string, string> { { "T", "Sit_Normal" } };   // ハンナ（2026-12-30 famuru「OK」）
+        static readonly Dictionary<string, string> FloorByLetter = new Dictionary<string, string> { { "T", "SitFloor" } };     // ハンナ：正座
         /// <summary>椅子に座る動きの名前（Sit_〇〇。_Down＝座る・_Up＝立つ）</summary>
         public static string ChairSit(string letter, bool male)
         {
             string s;
+            if (!string.IsNullOrEmpty(letter) && ChairByLetter.TryGetValue(letter, out s)) return s;
             if (!string.IsNullOrEmpty(letter) && StyleByLetter.TryGetValue(letter, out s) && ChairByStyle.TryGetValue(s, out s)) return s;
             return male ? "Sit_Open" : ChairAll[Pick(letter, "chair", ChairAll.Length)];
         }
@@ -143,6 +147,7 @@ namespace LifeSimProto
         public static string FloorSit(string letter, bool male)
         {
             string s;
+            if (!string.IsNullOrEmpty(letter) && FloorByLetter.TryGetValue(letter, out s)) return s;
             if (!string.IsNullOrEmpty(letter) && StyleByLetter.TryGetValue(letter, out s) && FloorByStyle.TryGetValue(s, out s)) return s;
             return male ? "SitFloor_Agura" : FloorAll[Pick(letter, "floor", FloorAll.Length)];
         }

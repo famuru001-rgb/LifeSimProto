@@ -432,6 +432,9 @@ namespace LifeSimProto
             VHead(ref y, w, "キャラの塗り方");
             int ts = VGrid(ref y, w, 2, ProtoBody.ToonStyleNames, i => ProtoBody.ToonStyleNow == i);
             if (ts >= 0) V("toon " + ts);
+            VHead(ref y, w, "水着の艶");
+            int sg = VGrid(ref y, w, 3, ProtoBody.SwimGlossNames, i => ProtoBody.SwimGlossNow == i);
+            if (sg >= 0) V("swimgloss " + sg);
             VHead(ref y, w, "写真");
             int p = VGrid(ref y, w, 2, new[] { "写真を撮る（文字なし）", "画面の文字を隠す（F7 で戻る）" });
             if (p == 0) V("shot"); else if (p == 1) V("ui off");
