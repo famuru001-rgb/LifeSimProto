@@ -31,7 +31,7 @@ namespace LifeSimProto
         public static readonly Dictionary<string, WalkFit> WalkFits = new Dictionary<string, WalkFit>
         {
             { "D", new WalkFit { uniform = .238f, casual = .250f, swim = .205f, underwear = .192f, casualShoes = true } },
-            { "T", new WalkFit { uniform = .220f, casual = .220f, swim = .212f, underwear = .192f } },   // ハンナ（2026-12-30 famuru「OK」。すその半分 196mm＋24mm。私服はまだ無いので制服と同じ値）
+            { "T", new WalkFit { uniform = .220f, casual = .222f, swim = .212f, underwear = .192f, casualShoes = true } },   // ハンナ（2026-12-30 famuru「OK」。すその半分 196mm＋24mm。私服はすその折り返しの半分 198mm＋24mm・スニーカー）
         };
 
         WalkFit CurrentFit()

@@ -98,7 +98,7 @@ namespace LifeSimProto
         }
 
         /// <summary>キャラを作ったとき（Create の終わり）に呼ぶ。まだ動きを流す前の基本の姿勢で。</summary>
-        void InitToonStyle()
+        void InitToonStyle(string letter)
         {
             if (!real || model == null || !ToonEnabled) return;
             if (Camera.main != null && !styleBodies.Exists(b => b != null)) { SetEdgeSmooth(EdgeSmooth); if (EdgeSmooth != 0) { Application.quitting -= ScaleBack; Application.quitting += ScaleBack; SetRenderScale(0f); } }
@@ -114,7 +114,7 @@ namespace LifeSimProto
             }
             foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             {
-                uint mark = (uint)headSlot | (SwimMark(r) << 8);
+                uint mark = (uint)headSlot | ((letter != null && SwimGlossFor.Contains(letter) ? SwimMark(r) : 0u) << 8);
                 var sk = r as SkinnedMeshRenderer; if (sk != null) { sk.SetShaderUserValue(mark); continue; }
                 var mr = r as MeshRenderer; if (mr != null) mr.SetShaderUserValue(mark);
             }
@@ -124,6 +124,8 @@ namespace LifeSimProto
 
         // ---- 水着の艶（2026-12-30 famuru「水着の質感を絵のような艶のある質感に」）
         // 材質は制服や下着と同じ物を使っている子がいるので、材質ではなく部品（Outfit_Swim_…）に印を付けて、シェーダーの中で艶を足す
+        /// <summary>艶を付ける水着の名簿（キャラの記号）。famuru 決定 2026-12-30：ルピナ C・サラ Y・コーデリア AA だけ。ほかの水着は艶なし。足すときはここに記号を足す。</summary>
+        static readonly HashSet<string> SwimGlossFor = new HashSet<string> { "C", "Y", "AA" };
         public static int SwimGlossDefault = 2;
         public static int SwimGlossNow = SwimGlossDefault;
         public static readonly string[] SwimGlossNames = { "なし", "ひかえめ", "しっかり" };

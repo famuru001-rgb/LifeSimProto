@@ -300,7 +300,7 @@ namespace LifeSimProto
             if (mobProf != null) pb.ApplyMobLook(mobProf);
             else if (isReal) pb.SetupKnee(letter);   // ひざの角度表 Char（記号）_knee があれば読む（2026-11-22 S08）
             pb.CaptureStride(letter);
-            pb.InitToonStyle();   // 塗り方の種類（ProtoBody.ToonStyle.cs。2026-12-30）
+            pb.InitToonStyle(letter);   // 塗り方の種類（ProtoBody.ToonStyle.cs。2026-12-30）
             return pb;
         }
 
