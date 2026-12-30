@@ -217,6 +217,7 @@ namespace LifeSimProto
                 world.Log(displayName + "が［" + def.NameOf(stage) + "］" + word);
             }
             if (l == StatusLine.MoodUp && stage > 0) SetStage(StatusLine.MoodDown, 0, false, true);
+            if (l == StatusLine.MoodUp && changed && !quiet && stage > before) AliveJoyHop(0.8f);   // 2026-12-30 気分が上がった（SimCharacter.Alive.cs）
             if (l == StatusLine.MoodDown && stage > 0) SetStage(StatusLine.MoodUp, 0, false, true);
             return true;
         }
@@ -3478,6 +3479,7 @@ namespace LifeSimProto
                 world.ChangeLove(girl, 0.4f);
                 girl.lastFContact = world.Now;
             }
+            AliveGreet(o);   // 2026-12-30 お互いを見る（SimCharacter.Alive.cs）
             ShowBubble(a, 1.4f);
             o.ShowBubble(b, 1.4f);
             // 仲がいいと手を振る（仮モデルに「手を振る」動きがあるとき）
@@ -3863,6 +3865,7 @@ namespace LifeSimProto
             else if (BubbleExtraGesture(t)) { }
             else if (GetStage(StatusLine.Shy) > 0) Gest("Shy", 3.5f, 0.3f);
             else if (GetStage(StatusLine.Jealousy) > 0 || GetStage(StatusLine.Frustration) > 0) Gest("Angry", 2.2f, 0.3f);
+            else AliveJoyBubble(t);   // 2026-12-30 うれしいとき、ときどき小さく跳ねる（SimCharacter.Alive.cs）
         }
 
         // ================= 移動 =================

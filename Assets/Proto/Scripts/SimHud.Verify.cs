@@ -429,6 +429,9 @@ namespace LifeSimProto
             VHead(ref y, w, "見え方");
             int m = VGrid(ref y, w, 4, new[] { "壁：低く", "壁：全部", "壁：自動", LoungeWorld.FogEnabled ? "視界の制限：あり" : "視界の制限：なし" }, i => i == 0 ? world.wallMode == WallMode.Low : i == 1 ? world.wallMode == WallMode.All : i == 2 ? world.wallMode == WallMode.Auto : LoungeWorld.FogEnabled, 28f);
             if (m == 0) V("wall low"); else if (m == 1) V("wall all"); else if (m == 2) V("wall auto"); else if (m == 3) V("fog " + (LoungeWorld.FogEnabled ? "off" : "on"));
+            VHead(ref y, w, "キャラの塗り方");
+            int ts = VGrid(ref y, w, 2, ProtoBody.ToonStyleNames, i => ProtoBody.ToonStyleNow == i);
+            if (ts >= 0) V("toon " + ts);
             VHead(ref y, w, "写真");
             int p = VGrid(ref y, w, 2, new[] { "写真を撮る（文字なし）", "画面の文字を隠す（F7 で戻る）" });
             if (p == 0) V("shot"); else if (p == 1) V("ui off");

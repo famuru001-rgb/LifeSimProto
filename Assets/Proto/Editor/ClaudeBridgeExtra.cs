@@ -80,6 +80,7 @@ namespace LifeSimProto.EditorTools
                 case "wall":
                 case "toonshadow":
                 case "posture":
+                case "alive":
                 case "skirtdrive":
                 case "wing":
                 case "tailhit":
@@ -441,6 +442,39 @@ namespace LifeSimProto.EditorTools
                             var pb = c.GetComponent<ProtoBody>();
                             if (pb != null && c.Letter == "E") log.AppendLine("  " + c.displayName + "：" + pb.DebugClipNow() + "｜" + pb.SkirtDriveDebug);
                         }
+                        break;
+                    }
+                    case "alive":
+                    {
+                        // 2026-12-30 生きて見える小さな動き（ProtoBody.Alive.cs）。alive on／off／info、alive （breath・sway・hop・eartail・face・blink・look）on／off、alive hop! 記号、alive video 記号,記号 名前
+                        string m = a.Length > 1 ? a[1] : "info"; bool on = a.Length > 2 ? a[2] != "off" : m != "off"; bool every = m == "on" || m == "off";
+                        if (m == "video")
+                        {
+                            LifeSimProto.AliveShots.Letters = a.Length > 2 ? a[2].ToUpperInvariant() : "C"; LifeSimProto.AliveShots.Tag = a.Length > 3 ? a[3] : "a";
+                            new GameObject("AliveShots").AddComponent<LifeSimProto.AliveShots>();
+                            log.AppendLine("alive video: started " + LifeSimProto.AliveShots.Letters + " " + LifeSimProto.AliveShots.Tag);
+                            break;
+                        }
+                        if (m == "hop!")
+                        {
+                            var hc = a.Length > 2 ? w.characters.Find(x => x.letter == a[2].ToUpperInvariant()) : null; var hb = hc != null ? hc.GetComponent<ProtoBody>() : null;
+                            log.AppendLine("alive hop!: " + (hb != null && hb.Hop()));
+                            break;
+                        }
+                        if (every || m == "breath") ProtoBody.AliveBreath = on;
+                        if (every || m == "sway") ProtoBody.AliveSway = on;
+                        if (every || m == "hop") ProtoBody.AliveHop = on;
+                        if (every || m == "eartail") ProtoBody.AliveEarTail = on;
+                        if (every || m == "face") ProtoBody.AliveFace = on;
+                        if (every || m == "blink") ProtoBody.AliveBlink = on;
+                        if (every || m == "look") SimCharacter.AliveLook = on;
+                        log.AppendLine("alive: 呼吸 " + ProtoBody.AliveBreath + "・揺れ " + ProtoBody.AliveSway + "・跳ねる " + ProtoBody.AliveHop + "・耳としっぽ " + ProtoBody.AliveEarTail + "・表情 " + ProtoBody.AliveFace + "・まばたき " + ProtoBody.AliveBlink + "・見る " + SimCharacter.AliveLook);
+                        if (m == "info")
+                            foreach (var c in w.characters)
+                            {
+                                var pb = c.GetComponent<ProtoBody>();
+                                if (pb != null && c.Present && !c.IsMob) log.AppendLine("  " + c.displayName + "：" + pb.DebugClipNow() + "｜" + pb.AliveDebug);
+                            }
                         break;
                     }
                     case "posture":

@@ -300,6 +300,7 @@ namespace LifeSimProto
             if (mobProf != null) pb.ApplyMobLook(mobProf);
             else if (isReal) pb.SetupKnee(letter);   // ひざの角度表 Char（記号）_knee があれば読む（2026-11-22 S08）
             pb.CaptureStride(letter);
+            pb.InitToonStyle();   // 塗り方の種類（ProtoBody.ToonStyle.cs。2026-12-30）
             return pb;
         }
 
@@ -840,7 +841,9 @@ namespace LifeSimProto
             }
             // 話し相手・先生・作業の物のほうへ首と頭を向ける（動きの上から。2026-11-07 IK の A）
             // 二人の動き：手を相手の体に合わせる（2026-11-08 IK の B。ProtoBody.Reach.cs）
+            UpdateAlive(dt, pose, clip, talking, hOn);   // 2026-12-30 生きて見える小さな動き：呼吸・揺れ・耳としっぽ（ProtoBody.Alive.cs）
             UpdateStandPosture(dt, pose, clip, talking, hOn);   // 2026-12-25 立ち姿の姿勢を起こす（ProtoBody.Posture.cs。今はラフィーナだけ）
+            UpdateHop(dt);   // 2026-12-30 小さく跳ねて喜ぶ（ProtoBody.Alive.cs）
             string walkReach = !testMode && !hOn && !GuidedGrip ? sim.WalkReachClip : null;   // 手をつないで・腕を組んで歩く間は、止まっていても手を合わせる
             UpdateReach(hOn ? hName : walkReach, dt, clip != null && (hOn || walkReach != null));
             UpdateLook(dt, clip != null && !hOn && pose != BodyPose.Lie && pose != BodyPose.LieFloor && pose != BodyPose.Soak && !dozingNow && !(testMode ? testEyesClosed : sim.EyesClosedNow));
@@ -856,7 +859,7 @@ namespace LifeSimProto
                 }
             bool eyesClosed = testMode ? testEyesClosed : sim.EyesClosedNow;
             bool speaking = testMode ? testTalk : sim.IsSpeakingNow;
-            string face = testMode ? testFace : sim.FaceNow;
+            string face = AliveFaceNow(testMode ? testFace : sim.FaceNow, dt);   // 表情を少しの間保つ（2026-12-30 ProtoBody.Alive.cs）
             UpdateFace(dt, eyesClosed, speaking, face);
             UpdateCorrectives(dt, pose);
             UpdateArmDown();   // 上着などの「腕を下ろす」補正（モブとヒロイン。ProtoBody.Mob.cs。ヒロインは 2026-11-17 AA02 から）
@@ -1236,6 +1239,7 @@ namespace LifeSimProto
             // まばたき
             float blink = 0f;
             if (eyesClosed) blink = 100f;
+            else if (AliveBlink && AliveOn) blink = AliveBlinkNow(dt);   // 2026-12-30 指数分布のまばたき（ProtoBody.Alive.cs）
             else
             {
                 blinkTimer -= dt;
@@ -1250,7 +1254,7 @@ namespace LifeSimProto
             SetKey("Blink", blink, dt, 2000f);
             // 口パク
             mouthT += dt;
-            float mouth = speaking ? Mathf.Abs(Mathf.Sin(mouthT * 9f)) * 70f : 0f;
+            float mouth = !speaking ? 0f : AliveBlink && AliveOn ? AliveMouthNow(dt) : Mathf.Abs(Mathf.Sin(mouthT * 9f)) * 70f;
             SetKey("MouthOpen", mouth, dt, 900f);
             // 気分の表情
             string f = face ?? "";
@@ -1288,6 +1292,7 @@ namespace LifeSimProto
             public float[] legInside;                 // スカート：元の姿勢で脚の筒に入っていた深さ（筒ごと。少なくともここまでは許す）
             public float[] legAllow;                  // スカート：今許している深さ（ゆっくり変わる姿勢には合わせる）
             public int legMask;                       // スカート：そのコマに届きそうな脚の筒（ビット。届かない筒は見ない）
+            public int alive, chain;                  // 2026-12-30 1＝左耳 2＝右耳 3＝しっぽ・根元から何本目か（ProtoBody.Alive.cs）
             public int stretchAxis = -1;              // 伸び縮みする軸（骨の向きに近い軸。0=x 1=y 2=z）
             public float pitch, swing, k = 1f;        // 確認用：上下の角度・元の向きからの角度・伸び
         }
@@ -1365,6 +1370,7 @@ namespace LifeSimProto
             }
             springs.Sort((a, b) => a.depth.CompareTo(b.depth));
             lastSpringRoot = transform.position;
+            SetupAliveSprings();   // 2026-12-30 耳としっぽの印（ProtoBody.Alive.cs）
             SetupHitShapes();
             SetupLegShapes();
             SetupSkirtDrive();   // 2026-12-26 スカートを脚の角度に合わせた布の形で動かす（ProtoBody.Skirt.cs）
@@ -1726,6 +1732,7 @@ namespace LifeSimProto
             {
                 if (s.kind == 1 && SkirtDriven) continue;   // スカートは ProtoBody.Skirt.cs で動かした
                 s.bone.localRotation = s.restLocal;
+                if (s.alive != 0) AliveSpring(s);   // 2026-12-30 耳としっぽの自分からの動き（ProtoBody.Alive.cs）
                 if (s.stretchAxis >= 0) s.bone.localScale = s.restScale;
                 Vector3 root = s.bone.position;
                 Vector3 restDir = s.bone.TransformDirection(s.restDirLocal);

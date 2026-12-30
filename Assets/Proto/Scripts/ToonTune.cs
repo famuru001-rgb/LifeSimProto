@@ -62,6 +62,22 @@ namespace LifeSimProto
             ApplyOne(b);
         }
 
+        /// <summary>材質を、強さをかける前の値に戻す（塗り方の切りかえの前。ProtoBody.ToonStyle.cs。2026-12-30）</summary>
+        public static void Restore(Material m)
+        {
+            var b = mats.Find(x => x.m == m);
+            if (b == null) return;
+            m.SetColor("_ShadeColor", b.shade); m.SetFloat("_ShadeSoftness", b.soft); m.SetFloat("_OutlineWidth", b.width);
+            m.SetFloat("_ScatterStrength", b.scatter); m.SetFloat("_RimStrength", b.rim); m.SetFloat("_GlossStrength", b.gloss);
+            m.SetFloat("_AmbientStrength", b.amb); m.SetFloat("_LightStrength", b.lig); m.SetFloat("_ShadeStep", b.stp);
+        }
+
+        /// <summary>塗り方を切りかえたあと、今の値を元の値として読み直し、強さをかけ直す</summary>
+        public static void Rebase(Material m)
+        {
+            if (mats.RemoveAll(x => x.m == m) > 0) Register(m);
+        }
+
         public static void ApplyAll()
         {
             mats.RemoveAll(x => x.m == null);

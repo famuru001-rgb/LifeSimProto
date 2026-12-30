@@ -33,6 +33,8 @@ namespace LifeSimProto
             SimCharacter o = state == State.Talking ? talkPartner : (chatting ? chatPartner : null);
             if (o != null && o != this && o.Present) { p = o.HeadPos; why = "話し相手（" + o.displayName + "）"; return true; }
 
+            if (AliveGreetLook(out p, out why)) return true;   // 2026-12-30 すれ違いのあいさつの相手（SimCharacter.Alive.cs）
+
             // 授業中：生徒は先生（いなければ黒板）、先生は生徒を見回す
             if (classRoom && (state == State.Sitting || state == State.Idle))
             {
@@ -64,7 +66,7 @@ namespace LifeSimProto
 
             // 作業している物（料理・楽器・本棚・魔法の的 など）
             if ((state == State.Activity || state == State.Sitting) && poi != null) { p = poi.lookAt; why = "作業の物（" + poi.label + "）"; return true; }
-            return false;
+            return AliveIdleLook(out p, out why);   // 2026-12-30 ひまなとき、ときどき近くの子やあたりを見る（SimCharacter.Alive.cs）
         }
     }
 }
