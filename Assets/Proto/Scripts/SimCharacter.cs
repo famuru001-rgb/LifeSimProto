@@ -628,6 +628,8 @@ namespace LifeSimProto
         {
 
             UpdateNeeds(dt);
+            WearTick();     // 制服・私服・寝巻き（SimCharacter.Wear.cs。2027-01-02）
+            if (Present && !InDungeon) VisitTick(dt);   // ほかの人の部屋（SimCharacter.Visit.cs。2027-01-02）
             if (Present && !InDungeon) Watchdog(dt);
             // 床から立ち上がる間はその場に止め、終わったら座席の前へ出る（2026-10-30 モーション）
             if (standUpUntil > 0f)
@@ -1291,15 +1293,7 @@ namespace LifeSimProto
             return b;
         }
 
-        bool CanVisitRoom(RoomInfo r)
-        {
-            if (r == null || r.owner < 0 || r.owner == id || r.owner >= world.characters.Count) return false;
-            var owner = world.characters[r.owner];
-            if (!owner.Present || owner.InPrivate || world.AreaName(owner.transform.position) != r.AreaName) return false;
-            if (owner.IsTarget) return LoveStage >= 2;
-            if (IsTarget) return owner.LoveStage >= 2;
-            return world.rel.Get(id, owner.id) >= 40f;
-        }
+        // CanVisitRoom（ほかの人の部屋へ行ってよいか）は SimCharacter.Visit.cs へ移した（2027-01-02 本体）
 
         // ================= 課題 =================
         public void GiveAssignment(double deadline)
@@ -1531,12 +1525,7 @@ namespace LifeSimProto
             Seat best = null;
             float bestScore = float.MinValue;
             if (room != null && (room.bed.occupant == null || room.bed.occupant == this)) { best = room.bed; bestScore = 0.5f + Random.value; }
-            foreach (var r in world.rooms)
-            {
-                if (!CanVisitRoom(r) || r.futon.occupant != null) continue;
-                float s = PlaceBonus(r.futon.position) * 0.5f + Random.value;
-                if (s > bestScore) { bestScore = s; best = r.futon; }
-            }
+            // ほかの人の部屋での昼寝はやめた（寝ている間に部屋の主が出ると、主のいない部屋に残るため。2027-01-02 本体）
             if (best == null) return false;
             LeaveCurrentSpot();
             seat = best;
@@ -1662,6 +1651,7 @@ namespace LifeSimProto
         void WakeUp()
         {
             bool fromNight = !napping && !sickRest && !dozing;
+            if (fromNight || sickRest) WearWokeUp();   // 寝巻きのまま起きる（SimCharacter.Wear.cs）
             napping = false;
             dozing = false;
             if (sickRest)
@@ -1864,6 +1854,7 @@ namespace LifeSimProto
                 case State.Bathing:
                     if (now < bathUntil) return;
                     ShowBubble("さっぱり", 1.8f);
+                    WearAfterBath();   // お風呂上がりは寝巻き（SimCharacter.Wear.cs）
                     LeaveCurrentSpot();
                     SetState(State.Idle);
                     actionText = "ぼんやりしている";
@@ -1915,10 +1906,12 @@ namespace LifeSimProto
             if (hasPendingRequest && state != State.Talking) { ExecuteRequest(); return; }
             if (privatePending) return;
             if (escortLeader != null && UpdateEscort()) return;
+            if (WearInRoom()) return;   // 自分の部屋で着がえる（SimCharacter.Wear.cs）
             if (HandleSchedule(now)) return;
             if (StrollThink(now)) return; // 散歩中（SimCharacter.Outside.cs）
             if (state == State.Approaching || state == State.Waiting || state == State.Walking) return;
             if (hasOrder) return; // プレイヤーの指示を実行中
+            if (WearTrip(now)) return;  // 着がえに部屋へ戻る（SimCharacter.Wear.cs）
 
             // ---- 寮生の買い物：自分の状態と好みで、効く物を考えて買う（購買部が開いている 9〜20時。1時間半に1回考える）----
             if (!IsTarget && now >= nextShopThink && world.MinuteOfDay >= 9f * 60f && world.MinuteOfDay < 20f * 60f)
@@ -2017,7 +2010,7 @@ namespace LifeSimProto
             scores[Choice.Study] = studyBase + AssignmentUrgency() * 110f;
             scores[Choice.Hobby] = hobbyNeed;
             var target0 = world.RomanceTarget;
-            bool fFree = !IsTarget && LoveStage >= 1 && target0 != null && target0.AvailableForTalk;
+            bool fFree = !IsTarget && LoveStage >= 1 && target0 != null && target0.AvailableForTalk && ApproachRoomOk(target0, Intent.Love, false);
             float loveScore = fFree ? loveNeed * 1.1f * Prod(e => e.loveScore) : 0f;
             if (GetStage(StatusLine.Shy) > 0 || (GetStage(StatusLine.Love) >= 2 && Random.value < 0.4f)) { scores[Choice.Hover] = loveScore; scores[Choice.Love] = 0f; }
             else scores[Choice.Love] = loveScore;
@@ -2088,6 +2081,8 @@ namespace LifeSimProto
         bool FollowCling()
         {
             var t = clingTarget;
+            var tr = OthersRoomAt(t.transform.position);
+            if (tr != null && !CanVisitRoom(tr)) return false;   // 部屋の中まではついて行かない（SimCharacter.Visit.cs）
             Vector3 d = t.transform.position - transform.position;
             bool near = Mathf.Abs(d.y) < 0.5f && Flat(d).magnitude < 2.2f;
             if (near && (state == State.Sitting || state == State.Activity)) return true;
@@ -2112,6 +2107,8 @@ namespace LifeSimProto
         {
             var f = world.RomanceTarget;
             if (f == null || !f.Present || f.InPrivate) return false;
+            var fr = OthersRoomAt(f.transform.position);
+            if (fr != null && !CanVisitRoom(fr)) return false;   // 部屋の中までは見に行かない（SimCharacter.Visit.cs）
             float r = GetStage(StatusLine.Shy) > 0 ? 3.5f : 2.8f;
             float a = Random.value * Mathf.PI * 2f;
             Vector3 p = world.NearestFree(f.transform.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r);
@@ -2293,6 +2290,7 @@ namespace LifeSimProto
             foreach (var c in world.residents)
             {
                 if (c == this || c == target || c.IsTarget || c.desire < 80f) continue;
+                if (c.WearPending || c.ChangingWear) continue;   // 着がえに戻るところ（SimCharacter.Wear.cs）
                 if (!c.AvailableForTalk || c.privatePending || c.escortLeader != null || privateEscorts.Contains(c) || c.sickRest) continue;
                 Vector3 d = c.transform.position - transform.position;
                 if (Mathf.Abs(d.y) > 0.5f || Flat(d).magnitude > 3.0f) continue;
@@ -2340,6 +2338,7 @@ namespace LifeSimProto
                 var o = others[i];
                 if (o == this || !o.AvailableForTalk) continue;
                 if (TalkedJustNow(o) && !o.sickRest) continue;
+                if (!ApproachRoomOk(o, Intent.Talk, false)) continue; // 今は行けない部屋にいる（SimCharacter.Visit.cs）
                 if (GaveUpRecently(o)) continue; // さっき話したばかりの相手には、ほかのことをするか時間がたつまで行かない
                 float a = world.rel.Get(id, o.id);
                 if (o.sickRest && a < 40f) continue;
@@ -2380,6 +2379,7 @@ namespace LifeSimProto
                 if (s.kind != SeatKind.Sit) continue;
                 if (s.occupant != null && s.occupant != this) continue;
                 if (!filter(s)) continue;
+                if (InSleepwear && !DormInside(s.position)) continue; // 寝巻きで外へは出ない
                 float score = -Vector3.Distance(transform.position, s.approach) * 0.3f;
                 if (Mathf.Abs(s.position.y - transform.position.y) > 1f) score -= 3f;
                 score += PlaceBonus(s.position) * (1f - sociability * 0.3f);
@@ -2422,6 +2422,7 @@ namespace LifeSimProto
                 if (p.dynamicSpot) w *= 4f;
                 if (world.BadWeatherToday && p.label == "暖炉にあたっている") w *= 2f;
                 if (p.shore) w *= world.IsHolidayToday ? 6f : 3f; // プールと浜辺は遠いので行きやすく（2026-11-08）
+                if (InSleepwear && (p.outdoor || !DormInside(p.slots[fs]))) continue; // 寝巻きで外へは出ない
                 if (p.outdoor && (world.BadWeatherToday || LoungeWorld.IsNight(world.MinuteOfDay))) w *= p.stars && !world.BadWeatherToday ? 1.5f : 0.08f; // 外は雨・雪・夜は行きにくい（星は夜）
                 candidates.Add(p);
                 weights.Add(w);
@@ -2520,6 +2521,7 @@ namespace LifeSimProto
                     StartMeal(Act.Tea, "お茶");
                     return true;
                 default:
+                    if (InSleepwear) return StartRest(); // 寝巻きで散歩には出ない
                     awayUntil = world.Now + 25.0;
                     awayKind = AwayKind.Stroll;
                     awayLabel = "散歩に出ている";
@@ -2551,7 +2553,7 @@ namespace LifeSimProto
             actionText = "ぶらぶら歩く";
             AreaInfo area = world.AreaAt(transform.position);
             Vector3 p;
-            if (area == null || area.name == "外" || Random.value < 0.35f)
+            if (area == null || area.name == "外" || Random.value < 0.35f || OthersRoomAt(transform.position) != null)
                 p = world.nav0.RandomFreePoint(LoungeWorld.LoungeWanderRect);
             else
                 p = world.NavAt(transform.position).RandomFreePoint(area.rect);
@@ -2878,6 +2880,7 @@ namespace LifeSimProto
         {
             if (who == null) return;
             if (!order && why != Intent.Heal && GaveUpRecently(who)) { StartWander(); return; } // さっきあきらめた相手には行かない
+            if (!ApproachRoomOk(who, why, order)) { StartWander(); return; } // 今は行けない部屋にいる（SimCharacter.Visit.cs）
             LeaveCurrentSpot();
             target = who;
             hasOrder = order;
@@ -2948,6 +2951,7 @@ namespace LifeSimProto
                 return;
             }
             if (sameFloor && d <= 3f && target.state == State.Talking) { StartWaiting(); return; }
+            if (repathTimer <= 0f && !ApproachRoomOk(target, intent, hasOrder)) { GiveUp(); return; } // 相手が部屋に入った など（SimCharacter.Visit.cs）
             if ((repathTimer <= 0f || path.Count == 0) && LoungeWorld.OnFloorLevel(transform.position)) RepathToTarget();
             if (!hasOrder && approachTimer > 30f) GiveUp();
         }
@@ -3080,6 +3084,7 @@ namespace LifeSimProto
             if (state == State.Bathing && by != null && by.BathInviteOk(this) && !chatting) return true; // 入浴中でも、二人きりの誘いなら聞く（2026-11-03）
             if (!Present || state == State.Talking || state == State.Bathing || state == State.Private || chatting) return false;
             if (state == State.Sleeping && !sickRest) return false;
+            if (ChangingWear) return false;   // 着がえが終わるまで待ってもらう
             if (hasOrder && target != by) return false;
             if (OnMission) return false;
             if (NoTalk() && !(by != null && by.IsTarget && by.hasOrder)) return false;
@@ -3893,6 +3898,7 @@ namespace LifeSimProto
                 if (state == State.Walking) Arrive();
                 return;
             }
+            if (DoorGate(dt)) return;   // 主のいない部屋の前で止まる（SimCharacter.Visit.cs）
             float effort = (requestEffort >= 0f && hasOrder) ? 0.9f + requestEffort * 0.3f : 1f;
             float step = baseSpeed * Prod(e => e.speed) * effort * dt;
             // 道の点をいくつ越えても、進める分だけ進む（速い速度でも遅くならない）
@@ -3937,7 +3943,7 @@ namespace LifeSimProto
             Vector3 p = transform.position;
             float moved = (p - watchPos).magnitude;
             watchPos = p;
-            bool wantsMove = (state == State.Walking || state == State.Approaching) && !ChangingNow; // 小屋で着がえている間は止まっていてよい
+            bool wantsMove = (state == State.Walking || state == State.Approaching) && !ChangingNow && !DoorWaiting; // 小屋で着がえている間・扉の前で待っている間は止まっていてよい
             bool offFloor = !LoungeWorld.OnFloorLevel(p) && state != State.Sleeping && state != State.Bathing && state != State.Private;
             if (offFloor && !wantsMove)
             {
@@ -4023,7 +4029,7 @@ namespace LifeSimProto
 
         void CheckStuck(float dt)
         {
-            if (path.Count == 0 || !LoungeWorld.OnFloorLevel(transform.position)) { progressTimer = 0f; progressPos = transform.position; return; }
+            if (path.Count == 0 || DoorWaiting || !LoungeWorld.OnFloorLevel(transform.position)) { progressTimer = 0f; progressPos = transform.position; return; }
             progressTimer += dt;
             if (progressTimer < 2.5f) return;
             float moved = (transform.position - progressPos).magnitude;
@@ -4141,6 +4147,7 @@ namespace LifeSimProto
                     else SetState(State.Idle);
                     break;
                 case Goal.Bed:
+                    if (WearBeforeBed()) break;   // 寝巻きに着がえてから寝る（SimCharacter.Wear.cs）
                     if (seat != null)
                     {
                         SnapToSeat();
@@ -4333,19 +4340,18 @@ namespace LifeSimProto
         public bool IsDozingNow { get { var p = CurrentPose(); return dozing && (p == Pose.Sit || p == Pose.SitFloor); } }
         public bool EyesClosedNow { get { return state == State.Sleeping || dozing; } }
         public bool IsSpeakingNow { get { return (state == State.Talking || chatting) && !string.IsNullOrEmpty(bubble) && bubble.Length > 1 && bubble != "♪" && bubble != "♥"; } }
-        /// <summary>今の服：Uniform（制服）／Towel（お風呂）／Sleep（寝間着）／Casual（休日の私服）。ない服は制服で表示される。</summary>
+        /// <summary>今の服：Uniform（制服）／Towel（お風呂）／Sleep（寝巻き）／Casual（私服）。いつ着るかは SimCharacter.Wear.cs。ない服は制服で表示される。</summary>
         public string OutfitNow
         {
             get
             {
                 if (verifyOutfit != null) return verifyOutfit;   // 検証パネル（2026-12-27）
                 if (state == State.Bathing) return "Towel";
-                if (state == State.Sleeping && !napping && !dozing) return "Sleep";
+                if (state == State.Sleeping && !napping && !dozing) return IsMob ? "Sleep" : SleepOutfit();
                 // プールと浜辺では水着（昼だけ。水着の服がない子はいつもの服のまま。famuru 2026-11-08）
                 // 2026-11-13：小屋で着がえてから水着（wearingSwim。SimCharacter.Swim.cs）
                 if (world != null && wearingSwim && !LoungeWorld.IsNight(world.MinuteOfDay) && HasSwimOutfit) return "Swim";
-                if (world != null && world.IsHolidayToday) return "Casual";
-                return "Uniform";
+                return WearOutfit();   // 制服・私服・寝巻き（SimCharacter.Wear.cs。2027-01-02）
             }
         }
         /// <summary>今の表情：Smile／Sad／Angry／Surprised／Shy（照れ）／""（ふつう）</summary>

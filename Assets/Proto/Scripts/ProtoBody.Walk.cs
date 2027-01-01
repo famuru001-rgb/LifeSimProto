@@ -2229,7 +2229,7 @@ namespace LifeSimProto
                 case "B":  return new Vector3(302, 0, 94);
                 case "C":  return new Vector3(279, 0, 102);
                 case "F":  return new Vector3(241, 0, 118);
-                case "G":  return new Vector3(228, 0, 93);
+                case "G":  return new Vector3(216, 0, 98);
                 case "H":  return new Vector3(265, 0, 80);
                 case "I":  return new Vector3(242, 26, 117);
                 case "J":  return new Vector3(216, 0, 104);
@@ -2242,6 +2242,9 @@ namespace LifeSimProto
                 case "Y":  return new Vector3(263, 0, 105);
                 case "D":  return new Vector3(238, 0, 105);
                 case "T":  return new Vector3(220, 0, 99);
+                case "N":  return new Vector3(242, 0, 99);
+                case "X":  return new Vector3(220, 0, 90);
+                case "AD": return new Vector3(213, 0, 75);
                 case "Mob":return new Vector3(348, 0, 104);
                 default:   return Vector3.zero;
             }

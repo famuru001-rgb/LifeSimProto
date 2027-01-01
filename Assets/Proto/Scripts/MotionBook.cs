@@ -134,7 +134,7 @@ namespace LifeSimProto
         static readonly string[] FloorAll = { "SitFloor", "SitFloor_Yoko", "SitFloor_Girl", "SitFloor_Agura" };
         // 座り方だけをキャラごとに決める（らしさの表に入れると、歩き方・おじぎも変わるため）。いちばん先に見る
         static readonly Dictionary<string, string> ChairByLetter = new Dictionary<string, string> { { "T", "Sit_Normal" } };   // ハンナ（2026-12-30 famuru「OK」）
-        static readonly Dictionary<string, string> FloorByLetter = new Dictionary<string, string> { { "T", "SitFloor" } };     // ハンナ：正座
+        static readonly Dictionary<string, string> FloorByLetter = new Dictionary<string, string> { { "T", "SitFloor" }, { "N", "SitFloor_Girl" } };     // ハンナ：正座／モニカ：足を前へ流す（2026-12-31 famuru「OK」）
         /// <summary>椅子に座る動きの名前（Sit_〇〇。_Down＝座る・_Up＝立つ）</summary>
         public static string ChairSit(string letter, bool male)
         {

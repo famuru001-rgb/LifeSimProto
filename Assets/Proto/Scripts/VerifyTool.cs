@@ -104,7 +104,7 @@ namespace LifeSimProto
 
         // ================= 命令 =================
         // 中身を変えない命令（検証を始めない・履歴に残さない）
-        static readonly HashSet<string> Quiet = new HashSet<string> { "help", "status", "list", "cam", "ui", "shot", "target", "other", "set", "restore", "end", "begin", "opt", "wall", "toon", "swimgloss", "aa", "rscale", "fog", "panel", "clipinfo", "wait", "waitgame", "stopset" };
+        static readonly HashSet<string> Quiet = new HashSet<string> { "help", "status", "list", "cam", "ui", "shot", "target", "other", "set", "restore", "end", "begin", "opt", "wall", "sample", "toon", "swimgloss", "skinband", "aa", "rscale", "fog", "panel", "clipinfo", "wait", "waitgame", "stopset" };
 
         /// <summary>命令を1つ行う。結果の1行を返す。</summary>
         public static string Run(string line)
@@ -326,7 +326,12 @@ namespace LifeSimProto
                 case "cam": return Cam(w, a);
                 case "rscale": return ProtoBody.SetRenderScale(Num(Arg(a, 1, "1")));   // 大きく描いて縮める倍率（2026-12-30）
                 case "aa": return ProtoBody.SetEdgeSmooth((int)Num(Arg(a, 1, "1")));   // ぎざぎざ消し 0/1（2026-12-30）
+                case "skinband":   // 肌の影の赤み 0〜3・強さ 0/1（2027-01-01。ProtoBody.SkinBand.cs）。shots 記号 保存名 ランプ／v 赤 オレンジ 落ちる影のふち 影の奥
+                    if (Arg(a, 1) == "shots") return SkinBandShots.Begin(Arg(a, 2, "Y"), Arg(a, 3, "a"), Num(Arg(a, 4, "0")));
+                    if (Arg(a, 1) == "v") return ProtoBody.SkinBandValues(Num(Arg(a, 2, "0")), Num(Arg(a, 3, "0")), Num(Arg(a, 4, "0")), Num(Arg(a, 5, "0")));
+                    return ProtoBody.SetSkinBand((int)Num(Arg(a, 1, ProtoBody.SkinBandDefault.ToString())), (int)Num(Arg(a, 2, ProtoBody.SkinBandPower.ToString())));
                 case "swimgloss": if (a.Length >= 9) return ProtoBody.SwimValues(Num(a[1]), Num(a[2]), Num(a[3]), Num(a[4]), Num(a[5]), Num(a[6]), Num(a[7]), Num(a[8])); return ProtoBody.SetSwimGloss((int)Num(Arg(a, 1, "2")));   // 水着の艶 0〜2（2026-12-30）
+                case "sample": return LifeSampler.Switch(Arg(a, 1, "on") != "off");   // いつ・どこで・何の服か（LifeSampler.cs。2027-01-02）
                 case "toon": if (Arg(a, 1) == "list") { File.WriteAllText(Path.GetFullPath(Path.Combine(Application.dataPath, "../Logs/塗り分け_一覧.txt")), ProtoBody.ToonPartList(), new UTF8Encoding(false)); return "Logs\\塗り分け_一覧.txt に書いた"; } return ProtoBody.SetToonStyle((int)Num(Arg(a, 1, "0")));   // キャラの塗り方 0〜3（2026-12-30）
                 case "wall": w.wallMode = Arg(a, 1) == "all" ? WallMode.All : Arg(a, 1) == "auto" ? WallMode.Auto : WallMode.Low; return "壁：" + w.wallMode;
                 case "fog": LoungeWorld.FogEnabled = Arg(a, 1, "off") == "on"; return "視界の制限：" + (LoungeWorld.FogEnabled ? "あり" : "なし");

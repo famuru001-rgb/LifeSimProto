@@ -318,6 +318,9 @@ namespace LifeSimProto
             r.mainWasAsleep = main.state == SimCharacter.State.Sleeping;
             r.partnerWasAsleep = partner != null && partner.state == SimCharacter.State.Sleeping;
 
+            // 主が留守の、ほかの人の部屋へは集まらない（SimCharacter.Visit.cs。2027-01-02）
+            if (!test && ((r.mainMoves && main.VisitBlocked(r.pMain, partner)) || (r.partnerMoves && partner.VisitBlocked(r.pPartner, main)))) { why = "その部屋の主が留守"; return false; }
+
             // ---- 加える ----
             string going = d.name + "（向かっている）";
             if (r.mainMoves) { if (!(d.pose == "座る" ? main.LifeSitNear(r, r.pMain, going) : (d.pose == "横になる" ? main.LifeLieBed(r, r.pMain, going) : main.LifeGoTo(r, r.pMain, going)))) { why = "主役が場所へ行けない"; return false; } }

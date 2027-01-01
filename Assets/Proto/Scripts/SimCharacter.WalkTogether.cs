@@ -101,6 +101,8 @@ namespace LifeSimProto
             if (!f.Present || f.InPrivate || f.state == State.Sleeping || f.state == State.Bathing || f.InDungeon) { EndWalkTogether(null); return false; }
             if (InPrivate || state == State.Sleeping || lifeEv != null) { EndWalkTogether(null); return false; }
             if (now >= walkUntil) { EndWalkTogether("しばらく歩いた"); return false; }
+            var fr = OthersRoomAt(f.transform.position);
+            if (fr != null && HostIn(fr) == null) { EndWalkTogether("留守の部屋には入らない"); return false; }   // SimCharacter.Visit.cs（2027-01-02）
             // 篤が座ったら、少しして手をはなす（となりに座るかは今までどおり自分で決める）
             if (f.state == State.Sitting || f.state == State.Eating)
             {

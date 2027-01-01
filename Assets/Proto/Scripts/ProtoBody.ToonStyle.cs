@@ -119,6 +119,7 @@ namespace LifeSimProto
                 var mr = r as MeshRenderer; if (mr != null) mr.SetShaderUserValue(mark);
             }
             SetSwimGloss(SwimGlossNow);
+            InitSkinBand();   // 肌の影の赤み（ProtoBody.SkinBand.cs。2027-01-01）
             if (ToonStyleNow != 0) StyleMaterials(this, new HashSet<Material>());
         }
 
@@ -252,6 +253,7 @@ namespace LifeSimProto
             m.SetFloat("_HairRing", 0f); m.SetFloat("_HairRingPos", 0.52f); m.SetFloat("_HairRingWidth", 0.07f); m.SetFloat("_HairFlow", 0f); m.SetFloat("_GlossSharp", 1f);
             m.SetFloat("_Sheen", 0f); m.SetColor("_SheenColor", C(0.80f, 0.86f, 1f));
             m.SetFloat("_LinePx", 1.6f); m.SetFloat("_LineMax", 0.004f); m.SetFloat("_LineMin", 1.4f); m.SetFloat("_LineMix", 0.5f); m.SetFloat("_LineDark", 0.35f);
+            m.SetFloat("_SkinBand", ToonStyleNow == 3 ? 0f : skin ? 1f : mixed ? 2f : 0f);   // 肌の影の赤み（ProtoBody.SkinBand.cs）。2＝肌と服が1枚の絵のキャラは、色で肌を見分ける
             // 種類によらず同じ所
             m.SetFloat("_FaceSmooth", skin || mixed || p == ToonPart.Detail ? 0.92f : 0f); m.SetColor("_FaceShade", ToonStyleNow == 2 ? C(0.97f, 0.80f, 0.78f) : ToonStyleNow == 1 ? C(0.96f, 0.74f, 0.73f) : C(0.93f, 0.72f, 0.70f));
             m.SetFloat("_FaceFlat", 0.55f);

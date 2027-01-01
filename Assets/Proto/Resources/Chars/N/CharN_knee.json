@@ -1,0 +1,491 @@
+{
+ "schemaVersion": 1,
+ "basis": "Body_Monika",
+ "angleUnit": "degree",
+ "leftBones": [
+  "LeftUpperLeg",
+  "LeftLowerLeg",
+  "LeftFoot"
+ ],
+ "rightBones": [
+  "RightUpperLeg",
+  "RightLowerLeg",
+  "RightFoot"
+ ],
+ "angle": "acos(clamp(dot(normalize(knee-hip),normalize(ankle-knee)),-1,1))*180/pi",
+ "space": "world joint origins, same frame, compute each side separately",
+ "interpolation": "linear between adjacent knots, first/last weight held outside, then clamp to weightMin/weightMax",
+ "unityWeight": "100 * weight; assign every listed target every frame, including zeros; independent additive relative shapes; do not normalize weights",
+ "invalidSegment": "skip angle evaluation, set affected side weights to zero if either segment has zero length",
+ "keys": {
+  "Corrective_Knee_L_45": {
+   "side": "L",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     1.0
+    ],
+    [
+     80.0,
+     0.0
+    ],
+    [
+     109.799,
+     0.0
+    ],
+    [
+     133.345,
+     0.0
+    ],
+    [
+     150.572,
+     0.0
+    ],
+    [
+     168.0,
+     0.0
+    ],
+    [
+     176.0,
+     0.0
+    ]
+   ]
+  },
+  "Corrective_Knee_L_80": {
+   "side": "L",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     80.0,
+     1.0
+    ],
+    [
+     109.799,
+     0.0
+    ],
+    [
+     133.345,
+     0.0
+    ],
+    [
+     150.572,
+     0.0
+    ],
+    [
+     168.0,
+     0.0
+    ],
+    [
+     176.0,
+     0.0
+    ]
+   ]
+  },
+  "Corrective_Knee_L_110": {
+   "side": "L",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     80.0,
+     0.0
+    ],
+    [
+     109.799,
+     1.0
+    ],
+    [
+     133.345,
+     0.0
+    ],
+    [
+     150.572,
+     0.0
+    ],
+    [
+     168.0,
+     0.0
+    ],
+    [
+     176.0,
+     0.0
+    ]
+   ]
+  },
+  "Corrective_Knee_L_135": {
+   "side": "L",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     80.0,
+     0.0
+    ],
+    [
+     109.799,
+     0.0
+    ],
+    [
+     133.345,
+     1.0
+    ],
+    [
+     150.572,
+     0.0
+    ],
+    [
+     168.0,
+     0.0
+    ],
+    [
+     176.0,
+     0.0
+    ]
+   ]
+  },
+  "Corrective_Knee_L_152": {
+   "side": "L",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     80.0,
+     0.0
+    ],
+    [
+     109.799,
+     0.0
+    ],
+    [
+     133.345,
+     0.0
+    ],
+    [
+     150.572,
+     1.0
+    ],
+    [
+     168.0,
+     0.0
+    ],
+    [
+     176.0,
+     0.0
+    ]
+   ]
+  },
+  "Corrective_Knee_L_168": {
+   "side": "L",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     80.0,
+     0.0
+    ],
+    [
+     109.799,
+     0.0
+    ],
+    [
+     133.345,
+     0.0
+    ],
+    [
+     150.572,
+     0.0
+    ],
+    [
+     168.0,
+     1.0
+    ],
+    [
+     176.0,
+     1.0
+    ]
+   ]
+  },
+  "Corrective_Knee_R_45": {
+   "side": "R",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     1.0
+    ],
+    [
+     80.0,
+     0.0
+    ],
+    [
+     109.799,
+     0.0
+    ],
+    [
+     133.345,
+     0.0
+    ],
+    [
+     150.572,
+     0.0
+    ],
+    [
+     168.0,
+     0.0
+    ],
+    [
+     176.0,
+     0.0
+    ]
+   ]
+  },
+  "Corrective_Knee_R_80": {
+   "side": "R",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     80.0,
+     1.0
+    ],
+    [
+     109.799,
+     0.0
+    ],
+    [
+     133.345,
+     0.0
+    ],
+    [
+     150.572,
+     0.0
+    ],
+    [
+     168.0,
+     0.0
+    ],
+    [
+     176.0,
+     0.0
+    ]
+   ]
+  },
+  "Corrective_Knee_R_110": {
+   "side": "R",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     80.0,
+     0.0
+    ],
+    [
+     109.799,
+     1.0
+    ],
+    [
+     133.345,
+     0.0
+    ],
+    [
+     150.572,
+     0.0
+    ],
+    [
+     168.0,
+     0.0
+    ],
+    [
+     176.0,
+     0.0
+    ]
+   ]
+  },
+  "Corrective_Knee_R_135": {
+   "side": "R",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     80.0,
+     0.0
+    ],
+    [
+     109.799,
+     0.0
+    ],
+    [
+     133.345,
+     1.0
+    ],
+    [
+     150.572,
+     0.0
+    ],
+    [
+     168.0,
+     0.0
+    ],
+    [
+     176.0,
+     0.0
+    ]
+   ]
+  },
+  "Corrective_Knee_R_152": {
+   "side": "R",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     80.0,
+     0.0
+    ],
+    [
+     109.799,
+     0.0
+    ],
+    [
+     133.345,
+     0.0
+    ],
+    [
+     150.572,
+     1.0
+    ],
+    [
+     168.0,
+     0.0
+    ],
+    [
+     176.0,
+     0.0
+    ]
+   ]
+  },
+  "Corrective_Knee_R_168": {
+   "side": "R",
+   "weightMin": 0.0,
+   "weightMax": 1.0,
+   "knots": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     45.0,
+     0.0
+    ],
+    [
+     80.0,
+     0.0
+    ],
+    [
+     109.799,
+     0.0
+    ],
+    [
+     133.345,
+     0.0
+    ],
+    [
+     150.572,
+     0.0
+    ],
+    [
+     168.0,
+     1.0
+    ],
+    [
+     176.0,
+     1.0
+    ]
+   ]
+  }
+ },
+ "baseKey": "Basis"
+}

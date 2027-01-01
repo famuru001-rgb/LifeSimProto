@@ -23,6 +23,7 @@ namespace LifeSimProto
         const float SwFreq = 1.55f, SwZeta = 0.14f, SwAcc = 4.2f, SwDrop = 3.6f, SwKick = 0.08f, SwRing = 0.4f, SwLow = -2f, SwHigh = 42f, SwTwist = 0.05f, SwTwistMax = 14f;
 
         SkinnedMeshRenderer skirtMesh; int skirtSitIdx = -1, skirtFloorIdx = -1;
+        int skirtSeatIdx = -1; float skirtSeatW, skirtSeatT;      // 床に座っている間だけの形（Skirt_FS。2027-01-01 キャラW_ヘレナ。このキーがあるスカートだけ）
         readonly int[] skirtKeys = new int[SkN]; readonly float[] skirtKeyW = new float[SkN];
         Vector3 skirtUp, skirtFwd;                       // 腰の骨から見た、読み込んだときの上と前
         readonly float[] skirtFlex = new float[2];        // 太ももの上がり方（なめらかにした値）
@@ -58,7 +59,7 @@ namespace LifeSimProto
                     skirtKeys[i] = m.GetBlendShapeIndex(n);
                     if (skirtKeys[i] < 0) return;
                 }
-                skirtMesh = r; skirtSitIdx = m.GetBlendShapeIndex("Corrective_Skirt_Sit"); skirtFloorIdx = m.GetBlendShapeIndex("Corrective_Skirt_SitFloor");
+                skirtMesh = r; skirtSitIdx = m.GetBlendShapeIndex("Corrective_Skirt_Sit"); skirtFloorIdx = m.GetBlendShapeIndex("Corrective_Skirt_SitFloor"); skirtSeatIdx = m.GetBlendShapeIndex("Skirt_FS"); skirtSeatW = skirtSeatT = 0f;
                 break;
             }
             Quaternion inv = Quaternion.Inverse(hips.rotation);
@@ -118,7 +119,7 @@ namespace LifeSimProto
             if (skirtMesh == null) return;
             if (!SkirtDriven)
             {
-                if (!skirtFresh) { for (int i = 0; i < SkN; i++) skirtMesh.SetBlendShapeWeight(skirtKeys[i], 0f); skirtFresh = true; }
+                if (!skirtFresh) { for (int i = 0; i < SkN; i++) skirtMesh.SetBlendShapeWeight(skirtKeys[i], 0f); if (skirtSeatIdx >= 0) skirtMesh.SetBlendShapeWeight(skirtSeatIdx, 0f); skirtFresh = true; }
                 return;
             }
             Quaternion inv = Quaternion.Inverse(hips.rotation);
@@ -150,6 +151,16 @@ namespace LifeSimProto
             if (gf > 0f) { SkirtHat(skirtFlex[0], SkirtFloorKnots, SkFL, gf, skirtKeyW); SkirtHat(skirtFlex[1], SkirtFloorKnots, SkFR, gf, skirtKeyW);
                 SkirtHat(skirtFlex[0], SkirtOpenKnots, SkAL, gf * ThighOpen("Left", inv, -1f), skirtKeyW); SkirtHat(skirtFlex[1], SkirtOpenKnots, SkAR, gf * ThighOpen("Right", inv, 1f), skirtKeyW); }
             for (int i = 0; i < SkN; i++) skirtMesh.SetBlendShapeWeight(skirtKeys[i], skirtKeyW[i] * 100f);
+            // 座る・立つ途中の形は、太ももが突き抜けない余裕があって布が浮く。座って落ち着いたら、布を太ももの上へ下ろす（立つ時は、脚が動き始めたらすぐ戻す）
+            if (skirtSeatIdx >= 0)
+            {
+                string cn = curClip != null ? curClip.name : "";
+                bool still = low > 73.5f && Mathf.Max(l, r) < 82.5f, seated = still && FloorFits.ContainsKey(cn), rising = still && skirtSeatW > 0f && cn.EndsWith("_Up");
+                skirtSeatT = seated ? (reset ? 1f : skirtSeatT + dt) : 0f;
+                float want = (seated && skirtSeatT > 0.35f) || rising ? 1f : 0f;
+                skirtSeatW = reset ? want : Mathf.MoveTowards(skirtSeatW, want, dt / (want > skirtSeatW ? 0.45f : 0.14f));
+                skirtMesh.SetBlendShapeWeight(skirtSeatIdx, gf * skirtSeatW * skirtSeatW * (3f - 2f * skirtSeatW) * 100f);
+            }
             // 上着・ショーツ・腰の肌の座りの補正：太ももの上がり方に合わせる。スカートでは使わない
             float cs = gs * Mathf.Clamp01((mean - 12f) / 70f) * 100f, cf = gf * Mathf.Clamp01((mean - 12f) / 52f) * 100f;
             foreach (var kv in skirtSitKeys) kv.Key.SetBlendShapeWeight(kv.Value, kv.Key == skirtMesh ? 0f : cs);

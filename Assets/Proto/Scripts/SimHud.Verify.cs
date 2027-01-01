@@ -432,6 +432,11 @@ namespace LifeSimProto
             VHead(ref y, w, "キャラの塗り方");
             int ts = VGrid(ref y, w, 2, ProtoBody.ToonStyleNames, i => ProtoBody.ToonStyleNow == i);
             if (ts >= 0) V("toon " + ts);
+            VHead(ref y, w, "肌の影の赤み");
+            int sb = VGrid(ref y, w, 2, ProtoBody.SkinBandNames, i => ProtoBody.SkinBandNow == i);
+            if (sb >= 0) V("skinband " + sb);
+            int sp = VGrid(ref y, w, 2, ProtoBody.SkinBandPowerNames, i => ProtoBody.SkinBandPower == i, 28f);
+            if (sp >= 0) V("skinband " + ProtoBody.SkinBandNow + " " + sp);
             VHead(ref y, w, "水着の艶");
             int sg = VGrid(ref y, w, 3, ProtoBody.SwimGlossNames, i => ProtoBody.SwimGlossNow == i);
             if (sg >= 0) V("swimgloss " + sg);

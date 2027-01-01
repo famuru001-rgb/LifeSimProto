@@ -701,6 +701,7 @@ namespace LifeSimProto
             }
             if (snapOff != Vector3.zero) model.localPosition += Quaternion.Inverse(transform.rotation) * snapOff;
             UpdateSeatFit(dt, pose, hOn, appeared || standJump || d.magnitude >= 2.5f);   // 椅子の座る位置：腰を座面の上へ（2026-12-25 famuru「直して」。ProtoBody.SeatFit.cs）
+            UpdateFloorFit(dt, pose, hOn, appeared || standJump || d.magnitude >= 2.5f);   // 床の席：お尻を座布団の上へ（2027-01-01 famuru「OK」。ProtoBody.FloorFit.cs）
             // 浜の砂・階段・桟橋の上では見た目だけ下げる（歩く網は床の高さ。2026-11-08 家具のチャット）
             if (transform.position.y < 0.5f) { float gl = CampusPreview.GroundLift(transform.position); if (gl != 0f) model.localPosition += Quaternion.Inverse(transform.rotation) * (Vector3.up * gl); }
 
@@ -786,9 +787,9 @@ namespace LifeSimProto
                         // 座り方はキャラごと（正座・横座り・女の子座り・あぐら。2026-11-08 モーション）
                         string fn = FloorNow(); upBase = fn;
                         var dn = Clip(fn + "_Down");
-                        if (lastPose != BodyPose.SitFloor) { floorPhase = dn != null ? FloorPhase.Down : FloorPhase.Seated; floorT = 0f; if (dn != null) SitStartSnap(fn); }
+                        if (lastPose != BodyPose.SitFloor) { floorPhase = dn != null ? FloorPhase.Down : FloorPhase.Seated; floorT = 0f; if (dn != null && !floorFitOn) SitStartSnap(fn); }
                         floorT += dt;
-                        if (floorPhase == FloorPhase.Down && (dn == null || floorT >= dn.length - 0.3f)) floorPhase = FloorPhase.Seated;
+                        if (floorPhase == FloorPhase.Down && (dn == null || floorT >= FloorDownEnd(dn.length - 0.3f))) { floorPhase = FloorPhase.Seated; if (floorFitOn && dn != null) pendingFade = floorFitDef.downFade; }   // 2027-01-01 座布団（ProtoBody.FloorFit.cs）
                         if (floorPhase != FloorPhase.Down) floorPhase = FloorPhase.Seated;
                         clip = floorPhase == FloorPhase.Down ? dn : Clip(fn);
                     }

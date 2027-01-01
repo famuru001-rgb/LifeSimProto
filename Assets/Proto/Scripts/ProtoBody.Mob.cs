@@ -17,7 +17,8 @@ namespace LifeSimProto
     public partial class ProtoBody
     {
         public static bool MobNewModel = true;
-        public const float MobHeadTopCm = 162.9f;   // モブ_v2 の頭のてっぺん（髪なし、T ポーズ）
+        /// <summary>頭のてっぺん（髪なし、cm）。今のモブ_v2＝162.9、新しいモブ（MobN）＝158。</summary>
+        public static float MobHeadTopCm { get { return MobNext ? 158f : 162.9f; } }
         public static bool HeroArmDown = true;      // false：ヒロイン（モブ以外）の腕を下ろす補正を 0 のままにする（前と同じ。確かめ用。2026-11-17 AA02）
         /// <summary>腕を下ろす補正を動かさないメッシュ（「メッシュ名」か「記号:メッシュ名」）。見た目が悪くなる服があれば足す（2026-11-17 AA02）。</summary>
         // L（オルテンシア）の上着は、補正を入れると歩くときにわきの下でシャツが上着を突き抜けて白く見えたので除く（2026-11-17 AA02 の写真で確かめた）
@@ -30,7 +31,7 @@ namespace LifeSimProto
         static List<string> mobOrder;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetMob() { mobPrefab = null; mobLooked = false; mobOrder = null; mobTwoSided.Clear(); }
+        static void ResetMob() { mobPrefab = null; mobLooked = false; mobOrder = null; mobTwoSided.Clear(); ReadMobNext(); }
 
         public int MobBust { get; private set; }
         public string MobHair { get; private set; }
@@ -48,8 +49,8 @@ namespace LifeSimProto
             prof = null;
             if (!MobNewModel || string.IsNullOrEmpty(letter)) return null;
             var p = ProfileOf(letter);
-            if (p == null || !p.mob || p.teacher) return null;
-            if (!mobLooked) { mobPrefab = Resources.Load<GameObject>("Chars/Mob/CharMob"); mobLooked = true; }
+            if (p == null || !p.mob || (p.teacher && !MobNext)) return null;
+            if (!mobLooked) { mobPrefab = Resources.Load<GameObject>(MobNext ? "Chars/MobN/CharMobN" : "Chars/Mob/CharMob"); mobLooked = true; }
             if (mobPrefab == null) return null;
             prof = p;
             return mobPrefab;
@@ -84,6 +85,7 @@ namespace LifeSimProto
         void ApplyMobLook(CharProfile p)
         {
             mobModel = true;
+            if (MobNext) { ApplyMobNext(p); return; }   // 新しいモブ（ProtoBody.MobNext.cs）
             int bust = MobBustOf(p.letter);
             string hair = MobHairOf(p);
             MobBust = bust; MobHair = hair;

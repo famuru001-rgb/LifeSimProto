@@ -57,7 +57,7 @@ namespace LifeSimProto
             {
                 changeUntil = Time.time + ChangeSeconds;
                 changeSavedText = actionText;
-                actionText = swimTo ? "水着に着がえている" : "制服に着がえている";
+                actionText = swimTo ? "水着に着がえている" : "服に着がえている";
                 return true;
             }
             if (Time.time < changeUntil) return true;

@@ -130,6 +130,7 @@ namespace LifeSimProto
 
         void CaptureAnkle()
         {
+            FloorFootCapture();   // 立った形の足の向き（ProtoBody.FloorFit.cs）
             var f = B("LeftFoot");
             if (f != null && model != null) ankleH = Mathf.Clamp(f.position.y - model.position.y, 0.03f, 0.2f);
         }
@@ -183,6 +184,7 @@ namespace LifeSimProto
                     if (Mathf.Abs(gy - baseY) > 0.02f) { stairFrames++; stairMaxShift = Mathf.Max(stairMaxShift, Mathf.Abs(gy - baseY)); }
                 }
             }
+            if (floorFitOn) why += floorFitInfo;   // 座布団に合わせた分（ProtoBody.FloorFit.cs）
             if (stand) want = SeatRiseShift(want);
             groundShift = Mathf.Lerp(groundShift, want, k);
             if (Mathf.Abs(groundShift) > 0.001f) model.position += Vector3.up * groundShift;
@@ -215,6 +217,8 @@ namespace LifeSimProto
             float gy; Vector3 n;
             bool hit = GroundBelow(new Vector3(p.x, baseY + groundShift, p.z), 0.6f, 0.6f, out gy, out n);
             if (!hit) gy = baseY;
+            gy += CushionUnder(p);                                    // 座布団の上に立っている・しゃがんでいる足（ProtoBody.FloorFit.cs）
+            float ankleH = AnkleRest(side);                           // 座布団に座る・立つ間は、つま先の向きも見る（ProtoBody.FloorFit.cs）
             float above = p.y - gy - ankleH;                          // 足首が、着いたときの高さよりどれだけ上か
             float plant = 1f - Mathf.Clamp01((above - FootPlantBand) / FootFadeBand);
             Vector3 goal = p;
@@ -231,6 +235,7 @@ namespace LifeSimProto
             if (a == null || b == null || c == null) return "";
             Quaternion keep = c.rotation;
             float before = goal.y - c.position.y;
+            if (!FloorLeg(a, c, goal))   // 座布団に座って脚を前へ伸ばしている間（ProtoBody.FloorFit.cs）
             TwoBoneIK(a, b, c, goal, -(BodyYaw * Vector3.forward));
             c.rotation = keep;
             return "（" + (before * 100f).ToString("0") + "cm）";

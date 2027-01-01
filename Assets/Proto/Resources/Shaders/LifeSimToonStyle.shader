@@ -5,6 +5,7 @@
 // ・髪：頭のまわりのつやの輪（天使の輪）と、毛の流れのつや
 // ・服：黒い服でも形が分かる、ふちの光と広いつや
 // ・影の色：塗りの色の鮮やかさを残した影・2段めの影
+// ・肌の影の赤み（2027-01-01 famuru）：光と影の境目に赤をオーバーレイで重ねる。切りかえと値は ProtoBody.SkinBand.cs
 // ・水着の艶（2026-12-30 famuru「水着の質感を絵のような艶のある質感に」）：Renderer ごとの値の 8〜15 ビットが艶の強さ（ProtoBody.ToonStyle.cs の SwimMark）
 Shader "LifeSim/ToonStyle"
 {
@@ -24,6 +25,7 @@ Shader "LifeSim/ToonStyle"
         _ScatterColor ("肌：影の境目の赤みの色", Color) = (1,0.42,0.32,1)
         _ScatterStrength ("肌：影の境目の赤みの強さ", Range(0,1)) = 0
         _ScatterWidth ("肌：赤みの幅", Range(0.05,1)) = 0.35
+        _SkinBand ("肌：影の赤みを付ける（0＝なし・1＝肌・2＝色で肌を見分ける）", Float) = 0
         _RimColor ("肌：ふちの光の色", Color) = (1,0.9,0.85,1)
         _RimStrength ("肌：ふちの光の強さ", Range(0,1)) = 0
         _RimPower ("肌：ふちの光の細さ", Range(1,8)) = 3
@@ -80,6 +82,7 @@ Shader "LifeSim/ToonStyle"
             half4 _ScatterColor;
             half _ScatterStrength;
             half _ScatterWidth;
+            half _SkinBand;
             half4 _RimColor;
             half _RimStrength;
             half _RimPower;
@@ -131,6 +134,31 @@ Shader "LifeSim/ToonStyle"
         float4 _LSSwimA;   // x＝全体の強さ・y＝はっきりした照り・z＝まわりのやわらかい明るみ・w＝地の色を深くする量
         float4 _LSSwimB;   // x＝照りの大きさ・y＝照りのふちのぼかし・z＝たてに伸ばす量・w＝下のふちの照り返し
         half SwimGloss() { return (half)(((unity_RendererUserValue >> 8) & 0xFFu) / 255.0 * _LSSwimA.x); }
+
+        // 肌の影の赤み（ProtoBody.SkinBand.cs が入れる。値が来ていないときは 0＝なし＝前と同じ見た目）
+        float4 _LSSkinBandA;    // x＝赤の帯・y＝オレンジの帯・z＝落ちる影のふちの赤み・w＝影の奥を青紫へ寄せる量
+        float4 _LSSkinBandRed;  // 重ねる赤（画面の色の値）
+        float4 _LSSkinBandOrg;  // 重ねるオレンジ（画面の色の値）
+        float4 _LSSkinCool;     // 影の奥の色（2段めの影の色の代わり）
+
+        // 肌の色の所だけ 1（同じ絵に入っている白目・まつげ・布には付けない）
+        half SkinTone(half3 c)
+        {
+            half m = max(max(c.r, c.g), max(c.b, 0.02h));
+            half warm = (c.r - min(c.g, c.b)) / m;
+            half t = smoothstep(0.06h, 0.16h, warm) * smoothstep(0.22h, 0.42h, m);
+            half strict = smoothstep(0.35h, 0.60h, c.r) * smoothstep(0.86h, 0.98h, c.g / max(c.b, 0.02h)) * (1.0h - smoothstep(0.70h, 0.85h, warm));
+            return _SkinBand > 1.5h ? t * strict : t;
+        }
+
+        // 影の境目からの位置 → x＝赤（影の側）・y＝オレンジ（明るい側）
+        half2 SkinBands(half x)
+        {
+            x /= clamp(_ShadeSoftness / 0.13h, 0.6h, 1.8h);
+            return half2(smoothstep(-0.40h, -0.06h, x) * (1.0h - smoothstep(-0.02h, 0.20h, x)), smoothstep(-0.08h, 0.05h, x) * (1.0h - smoothstep(0.06h, 0.26h, x)));
+        }
+
+        half3 Overlay3(half3 g, half3 c) { return lerp(2.0h * g * c, 1.0h - 2.0h * (1.0h - g) * (1.0h - c), step(0.5h, g)); }
 
         // 顔の所だけ 1（頭の真ん中から近く、前を向いた所。首へはなだらかに 0）
         half FaceMask(float3 posWS, uint k)
@@ -233,8 +261,12 @@ Shader "LifeSim/ToonStyle"
                 ld = normalize(ld - hU * dot(ld, hU) * (_FaceFlat * fm));
                 half ndl = dot(ns, ld);
                 half r1 = Ramp(ndl, _ShadeStep, 0.10h * saturate(swim));   // 水着は影の境目をやわらかく
-                half r2 = Ramp(ndl, _Shade2Step);
-                half3 dark = lerp(shade * _Shade2Color.rgb, shade, r2);
+                // 肌の影の赤み：付ける所（sk）と、影の奥の色
+                bool band1 = _SkinBand > 0.5h && _LSSkinBandA.x > 0.001;
+                half sk = band1 ? SkinTone(baseCol.rgb) : 0.0h;
+                half cool = sk * (half)_LSSkinBandA.w;
+                half r2 = lerp(Ramp(ndl, _Shade2Step), smoothstep(-0.62h, -0.12h, ndl), cool);   // 青紫は、赤の帯のすぐ奥からなだらかに
+                half3 dark = lerp(shade * lerp(_Shade2Color.rgb, (half3)_LSSkinCool.rgb, cool), shade, r2);
                 half lm = r1 * att;
                 // 前髪の下のうすい影（本当の影の代わりに、おでこの上の方ほど濃く）
                 if (fm > 0.001h && _FringeShade > 0.001h)
@@ -246,9 +278,9 @@ Shader "LifeSim/ToonStyle"
                 half3 col = dark * ambient;
                 col += lerp(dark, baseCol.rgb, lm) * lcol * max(lm, _ShadeFloor);
 
-                // 肌：影の境目の赤み
+                // 肌：影の境目の赤み（足し算の、前からの物。オーバーレイの赤みを使うときは出さない）
                 half band = saturate(1.0h - abs(ndl - _ShadeStep) / _ScatterWidth);
-                band *= band * max(att, 0.5h);
+                band *= band * max(att, 0.5h) * (band1 ? 0.0h : 1.0h);
                 col += baseCol.rgb * _ScatterColor.rgb * band * _ScatterStrength * lcol;
 
                 // 肌：ふちの光とほんのりツヤ
@@ -258,6 +290,24 @@ Shader "LifeSim/ToonStyle"
                 float3 hv = normalize(ml.direction + v);
                 half gloss = pow(saturate(dot(ns, hv)), _GlossPower) * _GlossStrength * lm;
                 col += lcol * gloss;
+
+                // 肌の影の赤み：光ごとに帯の位置を出して、明るさの割合で平均する（ランプやろうそくの光でも、その光の影の境目に出る）
+                half2 bsum = half2(0.0h, 0.0h); half wsum = 0.01h;
+                if (band1)
+                {
+                    // 影の地図の値を 0〜1 に直す（影の濃さが 1 でないと、影の中でも 0 にならないため）
+                    float sst = max(_MainLightShadowParams.x, 0.05);
+                    half a01 = (half)saturate((ml.shadowAttenuation - 1.0 + sst) / sst);
+                    // 少しだけ光の側へ出した所の影：スカートや建物の影の中では帯を出さない。出す長さは、自分の体の丸みを抜ける分だけ（影の側へ深いほど長く。顔は上の影と同じ 30cm）
+                    float outL = lerp(0.02 + 0.28 * saturate(-ndl), 0.30, fm);
+                    half ao = GetMainLight(TransformWorldToShadowCoord(i.positionWS + n * (_LSShadowNormalOffset + 0.01) + ml0.direction * outL)).shadowAttenuation;
+                    half ao01 = lerp((half)saturate((ao - 1.0 + sst) / sst), 1.0h, (half)saturate(_LSShadowIgnore));
+                    half sl = dot(lcol, half3(0.30h, 0.59h, 0.11h));
+                    half2 b2 = SkinBands(ndl - _ShadeStep);
+                    half edge = smoothstep(0.04h, 0.35h, a01) * (1.0h - smoothstep(0.50h, 0.95h, a01)) * r1;   // 髪や服が肌に落とす影のふち
+                    bsum += sl * half2(max(b2.x * ao01, edge * (half)(_LSSkinBandA.z / max(_LSSkinBandA.x, 0.001))), b2.y * a01);
+                    wsum += sl * lerp(_ShadeFloor, 1.0h, ao01) + dot(ambient, half3(0.30h, 0.59h, 0.11h));
+                }
 
                 half3 wash = lcol * max(lm, 0.30h) + ambient * 0.6h;   // つや・ふちに使う明るさ
 
@@ -347,7 +397,21 @@ Shader "LifeSim/ToonStyle"
                     half la = Ramp(dot(ns, d2), _ShadeStep) * lerp(l.shadowAttenuation, 1.0h, fm);
                     half3 lc = l.color * l.distanceAttenuation * _LightStrength;
                     col += lerp(shade, baseCol.rgb, la) * lc * max(la, _ShadeFloor);
+                    if (band1) { half ll = dot(lc, half3(0.30h, 0.59h, 0.11h)); bsum += ll * SkinBands(dot(ns, d2) - _ShadeStep) * lerp(l.shadowAttenuation, 1.0h, 0.5h); wsum += ll; }
                 LIGHT_LOOP_END
+
+                // 肌の影の赤み：絵をかくソフトのオーバーレイと同じ計算で重ねる。その場の明るさで割ってから計算し、暗い夜でも赤く光って見えないようにする
+                if (band1)
+                {
+                    half ev = clamp(wsum, 0.02h, 1.0h);
+                    half2 k = saturate(bsum / wsum * 1.2h) * half2((half)_LSSkinBandA.x, (half)_LSSkinBandA.y) * sk;
+                    // 濃い肌は同じ赤でも強く見えるので弱める（サラ）。顔は影の境目の幅が広いので少し弱める
+                    k *= lerp(0.50h, 1.0h, smoothstep(0.22h, 0.62h, dot(baseCol.rgb, half3(0.30h, 0.59h, 0.11h)))) * lerp(1.0h, 0.75h, fm);
+                    half3 g0 = sqrt(saturate(col / ev));
+                    half3 g1 = lerp(g0, Overlay3(g0, (half3)_LSSkinBandRed.rgb), k.x);
+                    g1 = lerp(g1, Overlay3(g1, (half3)_LSSkinBandOrg.rgb), k.y);
+                    col += (g1 * g1 - g0 * g0) * ev;
+                }
 
                 // 画面の上限をこえる明るさは、ここで止める（見た目は同じ。こえたままだと、暗い線との境目の中間の色が作れず、ふちが段々に見える）
                 col = min(col, 1.0h);

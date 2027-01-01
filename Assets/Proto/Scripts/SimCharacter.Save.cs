@@ -55,6 +55,7 @@ namespace LifeSimProto
             if (s.weekSubject != null && s.weekSubject.Length == weekSubject.Length) Copy(s.weekSubject, weekSubject);
             if (profile != null && s.enrolled != null && s.enrolled.Length > 0) profile.enrolled = (int[])s.enrolled.Clone();
             LifeFlagsLoad(s.lifeFlags);
+            wearSet = false; wearBathDay = -1;   // 服は読み込んだ時刻に合わせて決め直す（SimCharacter.Wear.cs）
             statuses.Clear();
             if (s.statuses != null)
                 foreach (var st in s.statuses) statuses.Add(new ActiveStatus { line = (StatusLine)st.line, stage = st.stage, until = st.until, timer = st.timer });
