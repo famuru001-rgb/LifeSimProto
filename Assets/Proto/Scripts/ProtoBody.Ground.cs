@@ -12,6 +12,7 @@ namespace LifeSimProto
     ///   ・それぞれの足の真下の地面の高さを調べ、床に着いている足（足首が低い所）は足の裏が地面に着くように、
     ///     ももとすねの曲げ方で届かせる。届かない（下の段）ときは腰を少し下げる。浮かせている足（歩くけり出し）は高さの差だけ足す
     ///   ・当たりの面が無い所は、今までどおり立っている床の高さ
+    ///   ・足を床へ引き寄せるのは、立っているときだけ（2027-01-02 famuru「床に立つ場面以外では足の裏が床にくっつかないように」。本体）。座っているときは、床にめりこむ足を上げるだけ
     /// 画面に映っている子だけ計算する（揺れと同じ考え方）。GroundEnabled = false で今までどおり。
     /// </summary>
     public partial class ProtoBody
@@ -191,6 +192,8 @@ namespace LifeSimProto
 
             // (2) 足：床に着いている足は足の裏を地面へ。届かない分は腰を下げる
             float dropNeed = 0f;
+            // 座布団で足を立てている間（FloorFeetUp）は、かかとを床に置くのでそのまま
+            footPull = Mathf.MoveTowards(footPull, stand || !SeatFeetFree ? 1f : feetUp, dt / 0.5f);
             var tl = FootGoal("Left", baseY, out float wl, out string gl);
             var tr = FootGoal("Right", baseY, out float wr, out string gr2);
             Transform fl = B("LeftFoot"), fr = B("RightFoot");
@@ -207,6 +210,9 @@ namespace LifeSimProto
             GroundDebug = "【段・坂の上 " + stairFrames + "コマ・体の最大 " + (stairMaxShift * 100f).ToString("0") + "cm】" + why + "・体 " + (groundShift * 100f).ToString("0") + "cm・腰 " + (pelvisDrop * 100f).ToString("0") + "cm・左足 " + gl + dl + "・右足 " + gr2 + dr;
         }
 
+        public static bool SeatFeetFree = true;       // 座っているときは足を床へ引き寄せない（false で前のやり方）
+        float footPull = 1f;                          // 足を床へ引き寄せる強さ（立つ＝1、座る＝0。立ち座りの間はなめらかに）
+
         /// <summary>足首の行き先（w＝合わせる強さ。床に着いている足ほど 1）。</summary>
         Vector3 FootGoal(string side, float baseY, out float w, out string info)
         {
@@ -220,7 +226,7 @@ namespace LifeSimProto
             gy += CushionUnder(p);                                    // 座布団の上に立っている・しゃがんでいる足（ProtoBody.FloorFit.cs）
             float ankleH = AnkleRest(side);                           // 座布団に座る・立つ間は、つま先の向きも見る（ProtoBody.FloorFit.cs）
             float above = p.y - gy - ankleH;                          // 足首が、着いたときの高さよりどれだけ上か
-            float plant = 1f - Mathf.Clamp01((above - FootPlantBand) / FootFadeBand);
+            float plant = (1f - Mathf.Clamp01((above - FootPlantBand) / FootFadeBand)) * footPull;
             Vector3 goal = p;
             if (above < 0f) { goal.y = gy + ankleH; w = 1f; }         // めりこんでいる：必ず上へ
             else if (plant > 0f) { goal.y = Mathf.Lerp(p.y, gy + ankleH, plant); w = plant; }

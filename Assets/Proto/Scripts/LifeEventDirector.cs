@@ -695,6 +695,17 @@ namespace LifeSimProto
                         string ed = pb != null ? pb.ExtraDebug : null;   // 読むと0に戻るので1回だけ
                         return "life collide: " + c.displayName + "（" + c.state + "）" + (ed ?? "まだ（映っていない）");
                     }
+                case "bathfit":
+                    {
+                        // 試験用（2027-01-02 キャラG_ロッテ）：life bathfit on / off / all（湯船の段に腰かけて足を底へ。all＝全員で試す）／ life bathfit 記号
+                        string v = a.Length > 2 ? a[2] : "";
+                        if (v == "on" || v == "off" || v == "all") { ProtoBody.BathFitEnabled = v != "off"; ProtoBody.BathFitAll = v == "all"; return "life bathfit: " + (v == "off" ? "合わせない（前の姿勢）" : v == "all" ? "全員で合わせる（試し）" : "決めた子だけ合わせる"); }
+                        if (v == "feet") { bool on = !(a.Length > 3 && a[3] == "off"); ProtoBody.BathFeetFloat = ProtoBody.SeatFeetFree = on; return "life bathfit feet: " + (on ? "座っている足を床に付けない" : "前のやり方（見比べ用）"); }   // 2027-01-02 本体
+                        var c = w.characters.Find(x => x.letter == v.ToUpperInvariant());
+                        if (c == null) return "life bathfit: 記号がない（on・off・all・記号）";
+                        var pb = c.GetComponent<ProtoBody>();
+                        return "life bathfit: " + c.displayName + "（" + c.state + "）" + (pb != null ? pb.BathDebug : "");
+                    }
                 case "ground":
                     {
                         // 試験用（2026-11-09 IK の C）：life ground on / off ／ life ground 記号（体の上げ下げ・足の合わせ）

@@ -834,6 +834,7 @@ namespace LifeSimProto
             // 足の裏を床・階段・坂へ、座ったらお尻を座面へ（2026-11-09 IK の C。ProtoBody.Ground.cs）
             bool striding = ApplyStride(dt, pose, clip, hOn);
             if (!striding) UpdateWalkGround(dt, pose, clip != null && !hOn);
+            UpdateBathFit(dt, pose, hOn);   // 湯船の段に腰かけて、足の裏を底へ（2027-01-02 famuru。ProtoBody.BathFit.cs。今はロッテだけ）
             dozeW = Mathf.MoveTowards(dozeW, clip != null && pose == BodyPose.SitFloor && dozingNow ? 1f : 0f, dt / 0.8f);
             if (dozeW > 0f)
             {

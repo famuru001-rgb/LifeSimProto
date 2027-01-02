@@ -33,7 +33,7 @@ namespace LifeSimProto
             { "D", new WalkFit { uniform = .238f, casual = .250f, swim = .205f, underwear = .192f, casualShoes = true } },
             { "T", new WalkFit { uniform = .220f, casual = .216f, swim = .212f, underwear = .192f, casualShoes = true } },   // ハンナ（2026-12-30 famuru「OK」。すその半分 196mm＋24mm。私服はすその折り返しの半分 192mm＋24mm・スニーカー）
             { "N", new WalkFit { uniform = .242f, casual = .252f, swim = .213f, underwear = .211f, casualShoes = true } },   // モニカ（2027-01-01 試し11 で +9mm したが、試し12 で腰の横幅を戻したので元の数字。2026-12-31 famuru「OK」。すその半分 228mm。手首はすそより 9cm 上を通るので＋14mm。水着・下着は腰まわりの半分 189mm＋22〜24mm。私服は手首の高さで 10mm 広いので＋10mm（試し13）。寝間着・タオルは制服の数）
-            { "G", new WalkFit { uniform = .216f, casual = .216f, swim = .191f, underwear = .182f, casualShoes = true } },   // ロッテ 試し13（2027-01-01 famuru「OK」）。すその半分 192mm・水着のひもの外 167mm・腰の半分 158mm に 24mm ずつ。私服はまだ無いので制服と同じ
+            { "G", new WalkFit { uniform = .216f, casual = .200f, swim = .191f, underwear = .182f, casualShoes = true } },   // ロッテ 試し13（2027-01-01 famuru「OK」）。すその半分 192mm・水着のひもの外 167mm・腰の半分 158mm に 24mm ずつ。私服は 試し15（2027-01-02）。折り返しのすその外 168mm ＋そで口の分
             { "X", new WalkFit { uniform = .220f, casual = .220f, swim = .203f, underwear = .200f, casualShoes = true } },   // デイジー（2027-01-01）。すその半分 196mm・水着のひもの外 179mm・下着のひもの外 176mm に 24mm ずつ。私服はまだ無いので制服と同じ
             { "AD", new WalkFit { uniform = .213f, casual = .213f, swim = .188f, underwear = .188f, casualShoes = true } },   // スカーレット（2027-01-01）。すその半分 189mm・腰の肌の外 164mm に 24mm ずつ。私服はまだ無いので制服と同じ
         };
